@@ -723,7 +723,7 @@ function headMask(src){
   toHead();
   // viso + fronte fino all'attaccatura dei capelli
   smoothPath(m, loc.map(function(p){ return { x: p.x * 1.04, y: p.y * (p.y < 0 ? 1.06 : 1.02) }; }), 0, 0); m.fill();
-  smoothPath(m, loc.map(function(p){ return { x: p.x * 0.97, y: p.y < 0 ? p.y * 1.22 : Math.min(p.y, fh * 0.05) }; }), 0, 0); m.fill();
+  smoothPath(m, loc.map(function(p){ return { x: p.x * (p.y < 0 ? 0.94 : 0.97), y: p.y < 0 ? p.y * 1.42 : Math.min(p.y, fh * 0.05) }; }), 0, 0); m.fill();
   m.setTransform(1, 0, 0, 1, 0, 0);
   var hairOk = false;
   if (hairSeg){
