@@ -35,6 +35,12 @@ button{font-family:inherit;cursor:pointer;border:0}
 .badge{width:130px;height:130px;border-radius:50%;background:var(--acc);color:var(--band);display:flex;align-items:center;justify-content:center;
   font-family:"Bebas Neue",Impact,sans-serif;font-size:84px;line-height:1;box-shadow:0 0 0 6px rgba(255,255,255,.15),0 12px 40px rgba(0,0,0,.5);
   margin:10px auto 18px;animation:pop 1.2s ease}
+.badge.logo{background:none;box-shadow:none;width:150px;height:150px}
+.badge.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 28px rgba(0,0,0,.55))}
+#sc-end .endt{font-family:"Bebas Neue",Impact,sans-serif;font-size:52px;line-height:1;letter-spacing:1px;margin:6px 0 10px}
+#sc-end .lead{margin:6px auto 4px}
+#sc-end .ask{max-width:340px;margin:22px auto 16px;font-size:16px;font-weight:700;line-height:1.4}
+#sc-end a.btn{text-decoration:none;max-width:320px}
 .hello{font-family:"Bebas Neue",Impact,sans-serif;font-size:56px;line-height:.95;letter-spacing:1px}
 .hello small{display:block;font-family:Montserrat,sans-serif;font-size:14px;font-weight:700;letter-spacing:3px;color:var(--acc);margin-bottom:6px;text-transform:uppercase}
 .lead{max-width:380px;margin:14px auto 22px;font-size:15px;line-height:1.45;opacity:.92}
@@ -158,6 +164,15 @@ button{font-family:inherit;cursor:pointer;border:0}
   <div class="ok" id="msg-t" style="margin:10px 0">Ops!</div>
   <div class="lead" id="msg-d"></div>
   <button class="btn ghost" onclick="location.reload()" style="max-width:260px">Riprova</button>
+</section>
+
+<!-- EVENTO TERMINATO -->
+<section id="sc-end" class="screen center">
+  <div style="font-size:64px">🎉</div>
+  <div class="endt">Evento terminato!</div>
+  <div class="lead">Grazie per aver partecipato.</div>
+  <div class="ask">Ti piacerebbe avere questa app per il tuo prossimo evento? Contattaci al 3396737624!</div>
+  <a class="btn" href="tel:+393396737624">📞 Chiama 339 673 7624</a>
 </section>
 
 <!-- BENVENUTO -->
@@ -333,6 +348,17 @@ function fitFont(ctx, text, font, size, maxW, min){
   while (size > min){ ctx.font = font.replace('{s}', size); if (ctx.measureText(text).width <= maxW) break; size -= 2; }
   ctx.font = font.replace('{s}', size); return size;
 }
+function badgeIsLogo(){ return !!(logoImg && S && S.badgeLogo); }
+function eventEnd(){
+  if (S && S.scadenza) return S.scadenza;
+  var t = String((S && S.data) || ''), m, y, mo, d;
+  if ((m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = /(\d{1,2})[.\/\-](\d{1,2})[.\/\-](\d{2,4})/.exec(t))){ d = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+  else return 0;
+  return new Date(y, mo - 1, d).getTime() + 48 * 3600 * 1000;
+}
+function isOver(){ var e = eventEnd(); return !!(S && (S.scaduto || (e && Date.now() > e))); }
+function ended(){ try { stopCam(); } catch(e){} show('sc-end'); }
 function showLogo(){ return logoImg && S && (S.logoTemi || []).indexOf(theme) >= 0; }
 
 function drawFrame(ctx, photo){
@@ -361,8 +387,13 @@ function drawFrame(ctx, photo){
   ctx.fillStyle = t.acc; ctx.fillRect(0, by, W, 6);
   var cy = by + (H - by) / 2 + 3;
   var eta = (S && S.eta) ? String(S.eta) : '';
-  var nx = 60;
-  if (eta){
+  var nx = 60, logoBadge = badgeIsLogo();
+  if (logoBadge){
+    var lb = 190, lr = Math.min(lb / logoImg.width, lb / logoImg.height);
+    var lbw = logoImg.width * lr, lbh = logoImg.height * lr;
+    ctx.drawImage(logoImg, 150 - lbw / 2, cy - 3 - lbh / 2, lbw, lbh);
+    nx = 275;
+  } else if (eta){
     ctx.fillStyle = t.acc; ctx.beginPath(); ctx.arc(150, cy, 90, 0, Math.PI * 2); ctx.fill();
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.stroke();
     ctx.fillStyle = t.band; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -371,7 +402,7 @@ function drawFrame(ctx, photo){
     nx = 275;
   }
   var right = W - 50;
-  if (showLogo()){
+  if (showLogo() && !logoBadge){
     var bw = 180, bh = 190, bx = W - 40 - bw, byy = by + 20;
     var r = Math.min(bw / logoImg.width, bh / logoImg.height);
     var lw = logoImg.width * r, lh = logoImg.height * r;
@@ -884,12 +915,14 @@ function finalCanvas(){
   var ctx = c.getContext('2d'); drawFrame(ctx, baseImage()); drawStickers(ctx, false); return c;
 }
 function send(){
+  if (isOver()) return ended();
   var c = finalCanvas();
   var data = c.toDataURL('image/jpeg', 0.86);
   c.toBlob(function(b){ finalBlob = b; if (finalUrl) URL.revokeObjectURL(finalUrl); finalUrl = URL.createObjectURL(b); }, 'image/jpeg', 0.92);
   show('sc-sending');
   apiPost({ a:'upload', e:EV, img:data, nome:$('in-nome').value.trim(), dedica:$('in-dedica').value.trim(), tema:theme })
     .then(function(r){
+      if (r && r.err === 'evento terminato') return ended();
       if (!r || !r.ok) throw new Error((r && r.err) || 'errore');
       var wait = function(){ if (!finalUrl) return setTimeout(wait, 100); $('doneimg').src = finalUrl; show('sc-done'); };
       wait();
@@ -921,6 +954,7 @@ function save(){
 function bind(){
   $('in-nome').value = lsGet('sw_nome');
   $('b-start').onclick = function(){
+    if (isOver()) return ended();
     if (!$('in-ok').checked){ $('in-ok').parentNode.style.color = '#ffd2d2'; alert('Per continuare spunta il consenso 🙂'); return; }
     lsSet('sw_nome', $('in-nome').value.trim());
     show('sc-camera'); layout(); drawOverlay(); startCam();
@@ -975,10 +1009,12 @@ function init(){
     $('w-name').textContent = S.festeggiato || 'Selfie Party';
     $('w-lead').textContent = S.benvenuto || '';
     document.title = 'Selfie · ' + (S.festeggiato || 'Party');
+    if (isOver()){ ended(); return; }
     if (!S.invioAttivo){ msg('Invio chiuso', 'Al momento non è possibile inviare foto. Grazie per aver partecipato! 💙'); return; }
     renderChips('chips-edit');
     return Promise.all([loadLogo(), loadFonts()]).then(function(){
       applyTheme(theme);
+      if (badgeIsLogo()){ var wb = $('w-badge'); wb.textContent = ''; wb.className = 'badge logo'; var li = new Image(); li.src = logoImg.src; li.alt = ''; wb.appendChild(li); }
       if (canShareFile && navigator.canShare && !IS_IOS) $('b-share').hidden = false;
       show('sc-welcome');
     });

@@ -135,8 +135,9 @@ label.f span{display:block;font-size:12px;color:var(--mut);font-weight:700;margi
         <label class="f"><span>Titolo</span><input id="s-titolo" maxlength="60"></label>
         <label class="f"><span>Festeggiato</span><input id="s-festeggiato" maxlength="30"></label>
         <label class="f"><span>Età / numero nel badge (vuoto = nessun badge)</span><input id="s-eta" maxlength="4"></label>
-        <label class="f"><span>Data (testo in cornice)</span><input id="s-data" maxlength="20"></label>
+        <label class="f"><span>Data evento (gg.mm.aaaa)</span><input id="s-data" maxlength="20" placeholder="23.12.2026"></label>
       </div>
+      <div class="mut" id="s-scad" style="margin-top:8px"></div>
       <label class="f" style="margin-top:12px"><span>Messaggio di benvenuto per gli ospiti</span><textarea id="s-benvenuto" rows="2" maxlength="200"></textarea></label>
     </div>
     <div class="card"><h3>Temi</h3>
@@ -155,6 +156,7 @@ label.f span{display:block;font-size:12px;color:var(--mut);font-weight:700;margi
       </div>
       <div class="mut" style="margin:8px 0 10px">Meglio un PNG con sfondo trasparente. Appare nella cornice e sul monitor solo per i temi selezionati qui sotto.</div>
       <div class="checks" id="s-logoTemi"></div>
+      <label class="ck" style="margin-top:12px;width:100%"><input type="checkbox" id="s-badgeLogo"> Mostra il logo al posto del badge con l'età (benvenuto e cornice, tutti i temi)</label>
     </div>
     <div class="card"><h3>Monitor</h3>
       <div class="grid2">
@@ -289,13 +291,30 @@ function fillForm(){
   TXT.forEach(k => { if ($('s-' + k)) $('s-' + k).value = S[k] ?? ''; });
   themeChecks('s-temi', S.temiAttivi || SW_ORDER, 'temi');
   themeChecks('s-logoTemi', S.logoTemi || [], 'logoTemi');
+  $('s-badgeLogo').checked = !!S.badgeLogo;
+  showScad();
 }
+function eventEnd(t){
+  t = String(t || ''); let m, y, mo, d;
+  if ((m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = /(\d{1,2})[.\/\-](\d{1,2})[.\/\-](\d{2,4})/.exec(t))){ d = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+  else return 0;
+  return new Date(y, mo - 1, d).getTime() + 48 * 3600 * 1000;
+}
+function showScad(){
+  const e = eventEnd($('s-data').value), el = $('s-scad');
+  if (!e){ el.textContent = '⚠️ Data non riconosciuta: l\'app ospiti non si chiuderà da sola. Usa il formato gg.mm.aaaa.'; return; }
+  const f = new Date(e).toLocaleString('it-IT', { weekday:'short', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  el.textContent = (Date.now() > e ? '⛔ App ospiti chiusa dal ' : '⏳ L\'app ospiti si chiude da sola il ') + f + ' (48 ore dopo la data).';
+}
+$('s-data').addEventListener('input', showScad);
 function readForm(){
   const o = {};
   TXT.forEach(k => o[k] = $('s-' + k).value);
   o.durata = Number(o.durata) || 6;
   o.temiAttivi = [...document.querySelectorAll('input[name=temi]:checked')].map(i => i.value);
   o.logoTemi = [...document.querySelectorAll('input[name=logoTemi]:checked')].map(i => i.value);
+  o.badgeLogo = $('s-badgeLogo').checked;
   return o;
 }
 async function save(patch, msg){
