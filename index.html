@@ -768,7 +768,7 @@ function headMask(src){
       var E = document.createElement('canvas'); E.width = w; E.height = h;
       var ex = E.getContext('2d'); ex.fillStyle = '#fff';
       ex.setTransform(vx, vy, -ux, -uy, cx, cy);
-      [-1, 1].forEach(function(sd){ ex.beginPath(); ex.ellipse(sd * fw * 0.53, fh * 0.02, fw * 0.14, fh * 0.21, 0, 0, Math.PI * 2); ex.fill(); });
+      [-1, 1].forEach(function(sd){ ex.beginPath(); ex.ellipse(sd * fw * 0.52, -fh * 0.05, fw * 0.13, fh * 0.17, 0, 0, Math.PI * 2); ex.fill(); });
       ex.setTransform(1, 0, 0, 1, 0, 0);
       ex.globalCompositeOperation = 'destination-in'; ex.drawImage(PM, 0, 0, w, h);
       m.drawImage(E, 0, 0);
