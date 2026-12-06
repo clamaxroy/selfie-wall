@@ -636,6 +636,7 @@ function bind(){
     if (!$('in-ok').checked){ $('in-ok').parentNode.style.color = '#ffd2d2'; alert('Per continuare spunta il consenso 🙂'); return; }
     lsSet('sw_nome', $('in-nome').value.trim());
     show('sc-camera'); layout(); drawOverlay(); startCam();
+    setTimeout(function(){ loadFaceModel().catch(function(){}); }, 1500);   // precarica il ritaglio viso
   };
   $('b-shot').onclick = shoot;
   $('b-flip').onclick = function(){ facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
