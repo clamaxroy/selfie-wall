@@ -676,7 +676,8 @@ function setMode(m){
   goStep(flow().indexOf('stile'));
 }
 var HAIR_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/latest/hair_segmenter.tflite';
-var hairSeg = null;
+var hairSeg = null, personSeg = null;
+var PERSON_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 function loadFaceModel(){
   if (faceLM) return Promise.resolve(faceLM);
   if (faceLoading) return faceLoading;
@@ -686,7 +687,9 @@ function loadFaceModel(){
       var fl = mp.FaceLandmarker.createFromOptions(files, opt('GPU')).catch(function(){ return mp.FaceLandmarker.createFromOptions(files, opt('CPU')); });
       var hs = mp.ImageSegmenter.createFromOptions(files, { baseOptions:{ modelAssetPath: HAIR_MODEL, delegate:'CPU' }, runningMode:'IMAGE', outputCategoryMask:false, outputConfidenceMasks:true })
         .then(function(x){ hairSeg = x; }, function(){ hairSeg = null; });
-      return Promise.all([fl, hs]).then(function(r){ return r[0]; });
+      var ps = mp.ImageSegmenter.createFromOptions(files, { baseOptions:{ modelAssetPath: PERSON_MODEL, delegate:'CPU' }, runningMode:'IMAGE', outputCategoryMask:false, outputConfidenceMasks:true })
+        .then(function(x){ personSeg = x; }, function(){ personSeg = null; });
+      return Promise.all([fl, hs, ps]).then(function(r){ return r[0]; });
     });
   }).then(function(f){ faceLM = f; return f; }, function(e){ faceLoading = null; throw e; });
   return faceLoading;
@@ -702,6 +705,16 @@ function smoothPath(ctx, pts, ox, oy){
   ctx.closePath();
 }
 // Maschera della testa (viso dai punti del volto + capelli dal segmentatore), grande PW x PH
+function segMask(seg, src, lo, hi){
+  var r = seg.segment(src), masks = r.confidenceMasks, mk = masks[masks.length - 1];
+  var arr = mk.getAsFloat32Array(), mw = mk.width, mh = mk.height;
+  var T = document.createElement('canvas'); T.width = mw; T.height = mh;
+  var tx = T.getContext('2d'), id = tx.createImageData(mw, mh), d = id.data;
+  for (var i = 0; i < arr.length; i++){ var a = (arr[i] - lo) / (hi - lo); a = a < 0 ? 0 : (a > 1 ? 1 : a); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; d[i * 4 + 3] = a * 255; }
+  tx.putImageData(id, 0, 0);
+  if (r.close) r.close();
+  return T;
+}
 function headMask(src){
   var w = src.width, h = src.height, lm = null;
   try { var res = faceLM && faceLM.detect(src); lm = res && res.faceLandmarks && res.faceLandmarks[0]; } catch(e){ lm = null; }
@@ -748,6 +761,19 @@ function headMask(src){
     toHead(); smoothPath(m, loc.map(function(p){ return { x: p.x * 1.03, y: p.y < 0 ? p.y * 1.3 : p.y }; }), 0, 0); m.fill();
     m.setTransform(1, 0, 0, 1, 0, 0);
   }
+  // orecchie: zona ai lati del viso, solo dove c'è davvero la persona (niente sfondo)
+  if (personSeg){
+    try {
+      var PM = segMask(personSeg, src, 0.4, 0.7);
+      var E = document.createElement('canvas'); E.width = w; E.height = h;
+      var ex = E.getContext('2d'); ex.fillStyle = '#fff';
+      ex.setTransform(vx, vy, -ux, -uy, cx, cy);
+      [-1, 1].forEach(function(sd){ ex.beginPath(); ex.ellipse(sd * fw * 0.53, fh * 0.02, fw * 0.14, fh * 0.21, 0, 0, Math.PI * 2); ex.fill(); });
+      ex.setTransform(1, 0, 0, 1, 0, 0);
+      ex.globalCompositeOperation = 'destination-in'; ex.drawImage(PM, 0, 0, w, h);
+      m.drawImage(E, 0, 0);
+    } catch(e){ m.setTransform(1, 0, 0, 1, 0, 0); }
+  }
   // tieni solo la parte collegata alla testa (via pezzi staccati di altre persone/oggetti)
   try {
     var q = 4, qw = Math.ceil(w / q), qh = Math.ceil(h / q);
@@ -788,7 +814,7 @@ function cutFromMask(src, M){
   var minX = w, minY = h, maxX = -1, maxY = -1;
   for (var y = 0; y < h; y += 2) for (var x = 0; x < w; x += 2){ if (d[(y * w + x) * 4 + 3] > 60){ if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; } }
   if (maxX < 0) return null;
-  var B = 10, bw = maxX - minX + 1, bh = maxY - minY + 1;
+  var B = 14, bw = maxX - minX + 1, bh = maxY - minY + 1;
   var cw = bw + B * 2, ch = bh + B * 2;
   var face = document.createElement('canvas'); face.width = cw; face.height = ch;
   var f = face.getContext('2d');
@@ -799,7 +825,7 @@ function cutFromMask(src, M){
   sx.globalCompositeOperation = 'source-in'; sx.fillStyle = '#000'; sx.fillRect(0, 0, cw, ch);
   var out = document.createElement('canvas'); out.width = cw; out.height = ch;
   var o = out.getContext('2d');
-  for (var a = 0; a < 24; a++){ var an = a / 24 * Math.PI * 2; o.drawImage(sil, Math.cos(an) * B * 0.9, Math.sin(an) * B * 0.9); }
+  for (var a = 0; a < 32; a++){ var an = a / 32 * Math.PI * 2; o.drawImage(sil, Math.cos(an) * B * 0.95, Math.sin(an) * B * 0.95); o.drawImage(sil, Math.cos(an) * B * 0.5, Math.sin(an) * B * 0.5); }
   o.drawImage(sil, 0, 0); o.drawImage(face, 0, 0);
   return out;
 }
