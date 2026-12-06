@@ -57,7 +57,7 @@ button{font-family:inherit;cursor:pointer;border:0}
 /* Stage */
 .stage{position:relative;flex:0 0 auto;border-radius:10px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.6);background:#111}
 .stage canvas{position:absolute;top:0;left:0;width:100%;height:100%}
-#video{position:absolute;left:3.7037%;top:2.963%;width:92.5926%;height:80%;object-fit:cover;background:#000}
+#video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;background:#000}
 #video.mirror{transform:scaleX(-1)}
 #overlay{pointer-events:none}
 #editcv{touch-action:none}
@@ -112,9 +112,11 @@ button{font-family:inherit;cursor:pointer;border:0}
 .bigmodes button small{font-size:11px;font-weight:600;opacity:.8}
 .bigmodes button.on{border-color:var(--acc);background:rgba(255,255,255,.14)}
 .bigmodes button:disabled{opacity:.7}
-.grid{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;margin-top:6px}
-.grid .scn{width:calc(20% - 7px);min-width:62px}
-.chipsgrid .chip{flex:0 0 auto}
+.chips::after,.scenes::after,.tray::after{content:"";flex:0 0 14px}
+.swipe{align-self:flex-end;font-size:11px;font-weight:700;letter-spacing:.5px;opacity:.7;margin-top:2px}
+.swipe b{font-size:15px;display:inline-block;animation:nudge 1.2s ease-in-out infinite}
+@keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+.selbar .hint.strong{opacity:1;font-weight:800;background:var(--acc);color:var(--band);padding:8px 12px;border-radius:12px;font-size:12.5px}
 
 /* Sticker viso */
 .modes{display:flex;gap:6px;background:rgba(0,0,0,.35);border-radius:14px;padding:4px;width:100%;max-width:520px;margin-top:10px;flex:0 0 auto}
@@ -170,7 +172,6 @@ button{font-family:inherit;cursor:pointer;border:0}
 <section id="sc-camera" class="screen">
   <div class="stage" id="stage-cam">
     <video id="video" playsinline muted autoplay></video>
-    <canvas id="overlay" width="1080" height="1350"></canvas>
     <div class="camfb" id="camfb" hidden>
       <div>Non riesco ad aprire la fotocamera qui.<br>Usa il pulsante qui sotto 👇</div>
       <button class="btn" onclick="document.getElementById('filein').click()">📷 Scatta la foto</button>
@@ -194,7 +195,7 @@ button{font-family:inherit;cursor:pointer;border:0}
   <div class="selbar" id="selbar"></div>
 
   <!-- STILE: Foto o Sticker Viso -->
-  <div class="panel on" data-step="stile">
+  <div class="panel" data-step="stile">
     <div class="bigmodes" id="modes">
       <button data-m="photo" class="on"><b>📸</b>Foto<small>la tua foto con la cornice</small></button>
       <button data-m="face"><b>🤪</b>Sticker Viso<small>il tuo viso su un personaggio</small></button>
@@ -203,18 +204,21 @@ button{font-family:inherit;cursor:pointer;border:0}
 
   <!-- SCENA (solo Sticker Viso) -->
   <div class="panel" data-step="scena">
-    <div class="grid scenes" id="scenes"></div>
+    <div class="scenes" id="scenes"></div>
+    <div class="swipe">scorri per altri <b>›</b></div>
     <div class="note" id="facenote" hidden></div>
   </div>
 
   <!-- CORNICE -->
-  <div class="panel" data-step="cornice">
-    <div class="grid chipsgrid" id="chips-edit"></div>
+  <div class="panel on" data-step="cornice">
+    <div class="chips" id="chips-edit"></div>
+    <div class="swipe">scorri per altri <b>›</b></div>
   </div>
 
   <!-- 2. ADESIVI -->
   <div class="panel" data-step="adesivi">
     <div class="tray" id="tray"></div>
+    <div class="swipe">scorri per altri <b>›</b></div>
   </div>
 
   <!-- 3. DEDICA -->
@@ -273,7 +277,7 @@ var S = null, theme = 'oro', themes = [], logoImg = null;
 var stream = null, facing = 'user', timerOn = false, busy = false;
 var shot = null, stickers = [], sel = -1, drag = null;
 var finalBlob = null, finalUrl = null;
-var step = 0, editMode = 'photo', sceneIdx = 0, sceneCache = {}, faceCv = null, faceFor = null, faceLM = null, faceLoading = null;
+var frameChosen = false, step = 0, editMode = 'photo', sceneIdx = -1, sceneCache = {}, faceCv = null, faceFor = null, faceLM = null, faceLoading = null;
 var MP_VER = '1.3.0';
 var MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VER;
 var MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
@@ -302,16 +306,16 @@ function applyTheme(k){
   st.setProperty('--c1', t.c1); st.setProperty('--c2', t.c2); st.setProperty('--acc', t.acc);
   st.setProperty('--band', t.band); st.setProperty('--txt', t.txt);
   var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t.c1);
-  Array.prototype.forEach.call(document.querySelectorAll('.chip'), function(c){ c.classList.toggle('on', c.dataset.k === k); });
-  drawOverlay(); renderTray(); renderEdit();
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'), function(c){ c.classList.toggle('on', frameChosen && c.dataset.k === k); });
+  renderTray(); renderEdit(); if (typeof updNext === 'function') updNext();
 }
 function renderChips(id){
   var box = $(id); box.innerHTML = '';
   themes.forEach(function(k){
     var t = SW_THEMES[k], b = document.createElement('button');
-    b.className = 'chip' + (k === theme ? ' on' : ''); b.dataset.k = k;
+    b.className = 'chip' + (frameChosen && k === theme ? ' on' : ''); b.dataset.k = k;
     b.innerHTML = '<span class="sw"><i style="background:' + t.c1 + '"></i><i style="background:' + t.c2 + '"></i></span>' + t.nome;
-    b.onclick = function(){ applyTheme(k); };
+    b.onclick = function(){ frameChosen = true; applyTheme(k); };
     box.appendChild(b);
   });
 }
@@ -331,6 +335,11 @@ function showLogo(){ return logoImg && S && (S.logoTemi || []).indexOf(theme) >=
 function drawFrame(ctx, photo){
   var t = T();
   ctx.clearRect(0, 0, W, H);
+  if (!frameChosen){   // ancora nessuna cornice: solo la foto
+    ctx.fillStyle = '#0c0c0e'; ctx.fillRect(0, 0, W, H);
+    if (photo) ctx.drawImage(photo, PX, PY, PW, PH);
+    return;
+  }
   // sfondo cornice
   if (t.pattern === 'stripes'){
     var n = 17, sw = W / n;
@@ -412,17 +421,18 @@ function drawStickers(ctx, withSel){
 }
 
 /* ---------- LAYOUT ---------- */
-function fitStage(stageId, reserved){
+function fitStage(stageId, reserved, ratio){
+  ratio = ratio || 1.25;   // altezza / larghezza
   var el = $(stageId);
   var avH = window.innerHeight - reserved, avW = Math.min(window.innerWidth - 28, 520);
-  var w = Math.max(200, Math.min(avW, avH * 0.8));
-  el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(w * 1.25) + 'px';
+  var w = Math.max(200, Math.min(avW, avH / ratio));
+  el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(w * ratio) + 'px';
 }
-function layout(){ fitStage('stage-cam', 200); fitStage('stage-edit', 330); }
+function layout(){ fitStage('stage-cam', 170, PH / PW); fitStage('stage-edit', 330); }
 window.addEventListener('resize', layout);
 
 /* ---------- CAMERA ---------- */
-function drawOverlay(){ var c = $('overlay'); if (c) drawFrame(c.getContext('2d'), null); }
+function drawOverlay(){}
 function stopCam(){ if (stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; } }
 function startCam(){
   stopCam(); $('camfb').hidden = true;
@@ -500,6 +510,8 @@ function updSelBar(){
   var c = cur(), showBar = c === 'adesivi' || (c === 'scena' && editMode === 'face');
   b.style.display = showBar ? '' : 'none';
   if (!showBar) return;
+  if (c === 'scena' && sceneIdx < 0){ b.innerHTML = '<span class="hint">Scegli la scena per il tuo viso 👇</span>'; return; }
+  if (c === 'scena' && sel < 0){ b.innerHTML = '<span class="hint strong">👆 Tocca il viso per modificare grandezza, posizione e rotazione</span>'; return; }
   if (sel < 0){
     b.innerHTML = '<span class="hint">' + (c === 'scena'
       ? '👆 Tocca il viso per muoverlo, ingrandirlo o ruotarlo'
@@ -551,7 +563,14 @@ function bindEditor(){
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
 }
 var STEP_TITLES = { stile:'Foto o Sticker Viso?', scena:'Scegli la scena', cornice:'Scegli la cornice', adesivi:'Aggiungi adesivi', dedica:'Scrivi una dedica', invio:'Tutto pronto?' };
-function flow(){ return editMode === 'face' ? ['stile', 'scena', 'cornice', 'adesivi', 'dedica', 'invio'] : ['stile', 'cornice', 'adesivi', 'dedica', 'invio']; }
+function flow(){ return editMode === 'face' ? ['cornice', 'stile', 'scena', 'adesivi', 'dedica', 'invio'] : ['cornice', 'stile', 'adesivi', 'dedica', 'invio']; }
+function updNext(){
+  var c = cur(), ok = true;
+  if (c === 'cornice') ok = frameChosen;
+  if (c === 'stile' && editMode === 'face') ok = !!faceCv;
+  if (c === 'scena') ok = sceneIdx >= 0 && !!faceCv;
+  $('b-next').disabled = !ok;
+}
 function cur(){ return flow()[step]; }
 function goStep(n){
   var f = flow();
@@ -563,12 +582,13 @@ function goStep(n){
   $('dots').innerHTML = f.map(function(x, i){ return '<i class="' + (i === step ? 'on' : (i < step ? 'done' : '')) + '"></i>'; }).join('');
   $('b-prev').classList.toggle('hide', step === 0);
   $('b-next').classList.toggle('hide', c === 'invio');
-  renderEdit(); updSelBar();
+  renderEdit(); updSelBar(); updNext();
   $('sc-edit').scrollTop = 0;
 }
 function resetEdit(){
   stickers = []; sel = -1; drag = null;
-  editMode = 'photo'; sceneIdx = 0; faceCv = null; faceFor = null;
+  editMode = 'photo'; sceneIdx = -1; faceCv = null; faceFor = null; frameChosen = false;
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'), function(c){ c.classList.remove('on'); });
   $('in-dedica').value = '';
   Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function(b){ b.classList.toggle('on', b.dataset.m === 'photo'); });
   setNote(''); faceBusy(false);
@@ -586,7 +606,7 @@ function goEdit(){
 }
 
 /* ---------- STICKER VISO ---------- */
-function baseImage(){ return editMode === 'face' ? sceneCanvas() : shot; }
+function baseImage(){ return (editMode === 'face' && sceneIdx >= 0) ? sceneCanvas() : shot; }
 function sceneCanvas(){
   var sc = SW_SCENES[sceneIdx], key = sc.id + '|' + theme;
   if (!sceneCache[key]){
@@ -602,7 +622,7 @@ function faceBusy(on, t){
   $('facebusy').classList.toggle('on', !!on); if (t) $('facebusy-t').textContent = t;
   var b = document.querySelector('#modes button[data-m=face]');
   b.innerHTML = '<b>🤪</b>Sticker Viso<small>' + (on ? 'ritaglio il viso… <span class="mini"></span>' : 'il tuo viso su un personaggio') + '</small>';
-  b.disabled = !!on; $('b-next').disabled = !!on;
+  b.disabled = !!on; if (on) $('b-next').disabled = true; else if (typeof updNext === 'function') updNext();
 }
 function renderScenes(){
   var box = $('scenes'); box.innerHTML = '';
@@ -620,17 +640,17 @@ function placeFace(){
   sel = -1;
 }
 function pickScene(i){
-  if (editMode !== 'face') return;
+  if (editMode !== 'face' || !faceCv) return;
   sceneIdx = i; renderScenes();
-  if (faceCv){ placeFace(); }
-  renderEdit(); updSelBar();
+  placeFace();
+  renderEdit(); updSelBar(); updNext();
 }
 function setMode(m){
   editMode = m;
   Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function(b){ b.classList.toggle('on', b.dataset.m === m); });
   if (m === 'face') enterFace();
-  else { stickers = stickers.filter(function(s){ return s.t !== 'f'; }); sel = -1; setNote(''); faceBusy(false); }
-  goStep(0);
+  else { stickers = stickers.filter(function(s){ return s.t !== 'f'; }); sel = -1; sceneIdx = -1; setNote(''); faceBusy(false); }
+  goStep(flow().indexOf('stile'));
 }
 function loadFaceModel(){
   if (faceLM) return Promise.resolve(faceLM);
@@ -685,15 +705,16 @@ function cutFace(pts){
 }
 function enterFace(){
   renderScenes();
-  if (faceCv && faceFor === shot){ placeFace(); renderEdit(); updSelBar(); return; }
+  if (faceCv && faceFor === shot){ updNext(); return; }
   faceBusy(true, '✂️ Ritaglio il tuo viso…'); setNote('');
   var forShot = shot;
   var done = function(pts, fallback){
     faceBusy(false);
     if (editMode !== 'face' || shot !== forShot) return;
     faceCv = cutFace(pts || ellipsePolygon()); faceFor = shot;
-    placeFace(); renderEdit(); updSelBar();
-    setNote(fallback ? 'Non ho trovato bene il viso: ho fatto un ritaglio centrale. Puoi spostarlo e ingrandirlo.' : 'Scegli la scena qui sopra 👆');
+    if (sceneIdx >= 0) placeFace();
+    renderEdit(); updSelBar(); updNext();
+    setNote(fallback ? 'Non ho trovato bene il viso: ho fatto un ritaglio centrale. Potrai spostarlo e ingrandirlo.' : '');
   };
   var later = function(fn){ requestAnimationFrame(function(){ setTimeout(fn, 60); }); };
   later(function(){
