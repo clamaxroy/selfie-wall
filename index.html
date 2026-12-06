@@ -105,6 +105,17 @@ button{font-family:inherit;cursor:pointer;border:0}
 .dots i.on{width:24px;background:var(--acc)}
 .dots i.done{background:rgba(255,255,255,.75)}
 
+/* Scelte a schermata singola */
+.bigmodes{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:6px}
+.bigmodes button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;border-radius:16px;background:rgba(0,0,0,.4);color:#fff;font-weight:800;font-size:16px;border:2px solid transparent}
+.bigmodes button b{font-size:38px;line-height:1}
+.bigmodes button small{font-size:11px;font-weight:600;opacity:.8}
+.bigmodes button.on{border-color:var(--acc);background:rgba(255,255,255,.14)}
+.bigmodes button:disabled{opacity:.7}
+.grid{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;margin-top:6px}
+.grid .scn{width:calc(20% - 7px);min-width:62px}
+.chipsgrid .chip{flex:0 0 auto}
+
 /* Sticker viso */
 .modes{display:flex;gap:6px;background:rgba(0,0,0,.35);border-radius:14px;padding:4px;width:100%;max-width:520px;margin-top:10px;flex:0 0 auto}
 .modes button{flex:1;padding:10px 8px;border-radius:10px;background:transparent;color:#fff;font-weight:800;font-size:14px}
@@ -118,7 +129,7 @@ button{font-family:inherit;cursor:pointer;border:0}
 #facebusy{position:absolute;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.55);font-weight:800;font-size:15px;text-align:center;padding:20px}
 #facebusy.on{display:flex}
 #facebusy .spinner{width:64px;height:64px;border-width:7px;margin-bottom:14px}
-.modes button .mini{display:inline-block;width:14px;height:14px;border-radius:50%;border:3px solid rgba(0,0,0,.25);border-top-color:var(--band);animation:spin .8s linear infinite;vertical-align:-2px;margin-left:6px}
+.bigmodes .mini{display:inline-block;width:14px;height:14px;border-radius:50%;border:3px solid rgba(0,0,0,.25);border-top-color:var(--band);animation:spin .8s linear infinite;vertical-align:-2px;margin-left:6px}
 .note{font-size:12px;opacity:.85;text-align:center;max-width:520px;margin-top:6px}
 
 /* Sending / done */
@@ -157,7 +168,6 @@ button{font-family:inherit;cursor:pointer;border:0}
 
 <!-- FOTOCAMERA -->
 <section id="sc-camera" class="screen">
-  <div class="topbar"><span class="t">Tema</span><div class="chips" id="chips-cam"></div></div>
   <div class="stage" id="stage-cam">
     <video id="video" playsinline muted autoplay></video>
     <canvas id="overlay" width="1080" height="1350"></canvas>
@@ -183,31 +193,38 @@ button{font-family:inherit;cursor:pointer;border:0}
   <div class="ptitle"><span id="p-num">1/4</span><b id="p-title">Scegli lo stile</b></div>
   <div class="selbar" id="selbar"></div>
 
-  <!-- 1. STILE -->
-  <div class="panel on" data-step="1">
-    <div class="modes" id="modes">
-      <button data-m="photo" class="on">📸 Foto</button>
-      <button data-m="face">🤪 Sticker Viso</button>
+  <!-- STILE: Foto o Sticker Viso -->
+  <div class="panel on" data-step="stile">
+    <div class="bigmodes" id="modes">
+      <button data-m="photo" class="on"><b>📸</b>Foto<small>la tua foto con la cornice</small></button>
+      <button data-m="face"><b>🤪</b>Sticker Viso<small>il tuo viso su un personaggio</small></button>
     </div>
-    <div class="scenes" id="scenes" hidden></div>
+  </div>
+
+  <!-- SCENA (solo Sticker Viso) -->
+  <div class="panel" data-step="scena">
+    <div class="grid scenes" id="scenes"></div>
     <div class="note" id="facenote" hidden></div>
-    <div class="lbl">Cornice</div>
-    <div class="chips" id="chips-edit"></div>
+  </div>
+
+  <!-- CORNICE -->
+  <div class="panel" data-step="cornice">
+    <div class="grid chipsgrid" id="chips-edit"></div>
   </div>
 
   <!-- 2. ADESIVI -->
-  <div class="panel" data-step="2">
+  <div class="panel" data-step="adesivi">
     <div class="tray" id="tray"></div>
   </div>
 
   <!-- 3. DEDICA -->
-  <div class="panel" data-step="3">
+  <div class="panel" data-step="dedica">
     <div class="field" style="max-width:520px;margin-top:4px"><input id="in-dedica" maxlength="80" placeholder="Es. Auguri campione! 🎉"></div>
     <div class="note">Facoltativa: appare sotto la tua foto sullo schermo condiviso.</div>
   </div>
 
   <!-- 4. INVIO -->
-  <div class="panel" data-step="4">
+  <div class="panel" data-step="invio">
     <div class="note" style="margin-bottom:10px">Controlla la foto: se ti piace inviala, altrimenti torna indietro o rifalla.</div>
     <div class="row" style="max-width:520px">
       <button class="btn ghost" id="b-redo" style="flex:0 0 40%">📸 Rifai foto</button>
@@ -217,7 +234,7 @@ button{font-family:inherit;cursor:pointer;border:0}
 
   <div class="stepnav">
     <button class="navbtn" id="b-prev">‹ Indietro</button>
-    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="dots" id="dots"></div>
     <button class="navbtn next" id="b-next">Avanti ›</button>
   </div>
 </section>
@@ -256,7 +273,7 @@ var S = null, theme = 'oro', themes = [], logoImg = null;
 var stream = null, facing = 'user', timerOn = false, busy = false;
 var shot = null, stickers = [], sel = -1, drag = null;
 var finalBlob = null, finalUrl = null;
-var step = 1, editMode = 'photo', sceneIdx = 0, sceneCache = {}, faceCv = null, faceFor = null, faceLM = null, faceLoading = null;
+var step = 0, editMode = 'photo', sceneIdx = 0, sceneCache = {}, faceCv = null, faceFor = null, faceLM = null, faceLoading = null;
 var MP_VER = '1.3.0';
 var MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VER;
 var MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
@@ -480,11 +497,11 @@ function addSticker(it){
 }
 function updSelBar(){
   var b = $('selbar');
-  var showBar = step === 2 || (step === 1 && editMode === 'face');
+  var c = cur(), showBar = c === 'adesivi' || (c === 'scena' && editMode === 'face');
   b.style.display = showBar ? '' : 'none';
   if (!showBar) return;
   if (sel < 0){
-    b.innerHTML = '<span class="hint">' + (step === 1
+    b.innerHTML = '<span class="hint">' + (c === 'scena'
       ? '👆 Tocca il viso per muoverlo, ingrandirlo o ruotarlo'
       : (stickers.some(function(x){ return x.t !== 'f'; }) ? 'Tocca un adesivo sulla foto per spostarlo, ingrandirlo o toglierlo.' : 'Tocca un adesivo qui sotto per aggiungerlo, poi trascinalo dove vuoi.')) + '</span>';
     return;
@@ -533,15 +550,19 @@ function bindEditor(){
   var end = function(){ drag = null; };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
 }
-var STEP_TITLES = ['Scegli lo stile', 'Aggiungi adesivi', 'Scrivi una dedica', 'Tutto pronto?'];
+var STEP_TITLES = { stile:'Foto o Sticker Viso?', scena:'Scegli la scena', cornice:'Scegli la cornice', adesivi:'Aggiungi adesivi', dedica:'Scrivi una dedica', invio:'Tutto pronto?' };
+function flow(){ return editMode === 'face' ? ['stile', 'scena', 'cornice', 'adesivi', 'dedica', 'invio'] : ['stile', 'cornice', 'adesivi', 'dedica', 'invio']; }
+function cur(){ return flow()[step]; }
 function goStep(n){
-  step = Math.max(1, Math.min(4, n));
-  if (step >= 3) sel = -1;
-  Array.prototype.forEach.call(document.querySelectorAll('#sc-edit .panel'), function(p){ p.classList.toggle('on', +p.dataset.step === step); });
-  $('p-num').textContent = step + '/4'; $('p-title').textContent = STEP_TITLES[step - 1];
-  Array.prototype.forEach.call(document.querySelectorAll('#dots i'), function(d, i){ d.className = i + 1 === step ? 'on' : (i + 1 < step ? 'done' : ''); });
-  $('b-prev').classList.toggle('hide', step === 1);
-  $('b-next').classList.toggle('hide', step === 4);
+  var f = flow();
+  step = Math.max(0, Math.min(f.length - 1, n));
+  var c = f[step];
+  if (c !== 'scena' && c !== 'adesivi') sel = -1;
+  Array.prototype.forEach.call(document.querySelectorAll('#sc-edit .panel'), function(p){ p.classList.toggle('on', p.dataset.step === c); });
+  $('p-num').textContent = (step + 1) + '/' + f.length; $('p-title').textContent = STEP_TITLES[c];
+  $('dots').innerHTML = f.map(function(x, i){ return '<i class="' + (i === step ? 'on' : (i < step ? 'done' : '')) + '"></i>'; }).join('');
+  $('b-prev').classList.toggle('hide', step === 0);
+  $('b-next').classList.toggle('hide', c === 'invio');
   renderEdit(); updSelBar();
   $('sc-edit').scrollTop = 0;
 }
@@ -550,7 +571,7 @@ function resetEdit(){
   editMode = 'photo'; sceneIdx = 0; faceCv = null; faceFor = null;
   $('in-dedica').value = '';
   Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function(b){ b.classList.toggle('on', b.dataset.m === 'photo'); });
-  $('scenes').hidden = true; setNote(''); faceBusy(false);
+  setNote(''); faceBusy(false);
   $('scenes').scrollLeft = 0; $('chips-edit').scrollLeft = 0; $('tray').scrollLeft = 0;
 }
 function restart(){   // Rifai / Scatta un altro: si riparte da zero, tema compreso
@@ -561,7 +582,7 @@ function restart(){   // Rifai / Scatta un altro: si riparte da zero, tema compr
 }
 function goEdit(){
   resetEdit();
-  show('sc-edit'); layout(); goStep(1);
+  show('sc-edit'); layout(); goStep(0);
 }
 
 /* ---------- STICKER VISO ---------- */
@@ -580,7 +601,7 @@ function setNote(t){ var n = $('facenote'); n.textContent = t || ''; n.hidden = 
 function faceBusy(on, t){
   $('facebusy').classList.toggle('on', !!on); if (t) $('facebusy-t').textContent = t;
   var b = document.querySelector('#modes button[data-m=face]');
-  b.innerHTML = '🤪 Sticker Viso' + (on ? '<span class="mini"></span>' : '');
+  b.innerHTML = '<b>🤪</b>Sticker Viso<small>' + (on ? 'ritaglio il viso… <span class="mini"></span>' : 'il tuo viso su un personaggio') + '</small>';
   b.disabled = !!on; $('b-next').disabled = !!on;
 }
 function renderScenes(){
@@ -607,9 +628,9 @@ function pickScene(i){
 function setMode(m){
   editMode = m;
   Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function(b){ b.classList.toggle('on', b.dataset.m === m); });
-  $('scenes').hidden = m !== 'face';
   if (m === 'face') enterFace();
-  else { stickers = stickers.filter(function(s){ return s.t !== 'f'; }); sel = -1; setNote(''); renderEdit(); updSelBar(); }
+  else { stickers = stickers.filter(function(s){ return s.t !== 'f'; }); sel = -1; setNote(''); faceBusy(false); }
+  goStep(0);
 }
 function loadFaceModel(){
   if (faceLM) return Promise.resolve(faceLM);
@@ -663,7 +684,7 @@ function cutFace(pts){
   return c;
 }
 function enterFace(){
-  $('scenes').hidden = false; renderScenes();
+  renderScenes();
   if (faceCv && faceFor === shot){ placeFace(); renderEdit(); updSelBar(); return; }
   faceBusy(true, '✂️ Ritaglio il tuo viso…'); setNote('');
   var forShot = shot;
@@ -780,7 +801,7 @@ function init(){
     $('w-lead').textContent = S.benvenuto || '';
     document.title = 'Selfie · ' + (S.festeggiato || 'Party');
     if (!S.invioAttivo){ msg('Invio chiuso', 'Al momento non è possibile inviare foto. Grazie per aver partecipato! 💙'); return; }
-    renderChips('chips-cam'); renderChips('chips-edit');
+    renderChips('chips-edit');
     return Promise.all([loadLogo(), loadFonts()]).then(function(){
       applyTheme(theme);
       if (canShareFile && navigator.canShare && !IS_IOS) $('b-share').hidden = false;
