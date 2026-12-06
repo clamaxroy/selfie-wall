@@ -98,7 +98,8 @@ button{font-family:inherit;cursor:pointer;border:0}
 .scn.on{border-color:#fff;background:rgba(255,255,255,.18)}
 #facebusy{position:absolute;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.55);font-weight:800;font-size:15px;text-align:center;padding:20px}
 #facebusy.on{display:flex}
-#facebusy .spinner{width:44px;height:44px;margin-bottom:12px}
+#facebusy .spinner{width:64px;height:64px;border-width:7px;margin-bottom:14px}
+.modes button .mini{display:inline-block;width:14px;height:14px;border-radius:50%;border:3px solid rgba(0,0,0,.25);border-top-color:var(--band);animation:spin .8s linear infinite;vertical-align:-2px;margin-left:6px}
 .note{font-size:12px;opacity:.85;text-align:center;max-width:520px;margin-top:6px}
 
 /* Sending / done */
@@ -497,7 +498,12 @@ function sceneCanvas(){
 }
 function hasFace(){ for (var i = 0; i < stickers.length; i++) if (stickers[i].t === 'f') return true; return false; }
 function setNote(t){ var n = $('facenote'); n.textContent = t || ''; n.hidden = !t; }
-function faceBusy(on, t){ $('facebusy').classList.toggle('on', !!on); if (t) $('facebusy-t').textContent = t; }
+function faceBusy(on, t){
+  $('facebusy').classList.toggle('on', !!on); if (t) $('facebusy-t').textContent = t;
+  var b = document.querySelector('#modes button[data-m=face]');
+  b.innerHTML = '🤪 Sticker Viso' + (on ? '<span class="mini"></span>' : '');
+  b.disabled = !!on;
+}
 function renderScenes(){
   var box = $('scenes'); box.innerHTML = '';
   SW_SCENES.forEach(function(sc, i){
@@ -568,11 +574,11 @@ function smoothPath(ctx, pts, ox, oy){
 function cutFace(pts){
   var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
   pts.forEach(function(p){ minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); });
-  var B = 16, w = maxX - minX, h = maxY - minY;
+  var B = 10, w = maxX - minX, h = maxY - minY;
   var c = document.createElement('canvas'); c.width = Math.round(w + B * 2); c.height = Math.round(h + B * 2);
   var x = c.getContext('2d'), ox = minX - B, oy = minY - B;
   smoothPath(x, pts, ox, oy);
-  x.lineJoin = 'round'; x.lineWidth = B * 2; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.fill();
+  x.lineJoin = 'round'; x.lineWidth = B * 2; x.strokeStyle = '#000'; x.stroke(); x.fillStyle = '#000'; x.fill();
   x.save(); smoothPath(x, pts, ox, oy); x.clip(); x.drawImage(shot, -ox, -oy); x.restore();
   return c;
 }
@@ -585,9 +591,12 @@ function enterFace(){
     placeFace(); faceBusy(false); renderEdit(); updSelBar();
     setNote(fallback ? 'Non ho trovato bene il viso: ho fatto un ritaglio centrale. Puoi spostarlo e ingrandirlo.' : 'Scegli la scena 👇 e sposta o ingrandisci il viso come vuoi.');
   };
-  loadFaceModel().then(function(){
-    var pts = facePolygon(); done(pts, !pts);
-  }).catch(function(){ done(null, true); });
+  var later = function(fn){ requestAnimationFrame(function(){ setTimeout(fn, 60); }); };
+  later(function(){
+    loadFaceModel().then(function(){
+      later(function(){ var pts = facePolygon(); done(pts, !pts); });
+    }).catch(function(){ done(null, true); });
+  });
 }
 
 /* ---------- SEND & SAVE ---------- */
