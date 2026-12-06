@@ -241,7 +241,7 @@ function preload(p, isNew, tries){
   var im = new Image(), usedAlt = false;
   im.onload = function(){
     if (!known[p.id]) return;
-    p.src = im.src; ready.push(p);
+    p.src = im.src; ready.push(p); bag.unshift(p.id);
     if (isNew){ spotQ.push(p); runSpot(); }
     onReady();
   };
@@ -257,14 +257,18 @@ function updCounter(){
   $('empty').style.display = n ? 'none' : 'block';
 }
 function findReady(id){ for (var i = 0; i < ready.length; i++) if (ready[i].id === id) return ready[i]; return null; }
+// Giro completo: ogni foto esce una volta, poi si ricomincia. Mai foto già visibili (exclude).
 function nextPhoto(exclude){
+  exclude = exclude || {};
   if (!ready.length) return null;
-  for (var k = 0; k < ready.length + 2; k++){
-    if (!bag.length) bag = shuffle(ready.map(function(p){ return p.id; }));
-    var p = findReady(bag.pop());
-    if (p && (!exclude || !exclude[p.id] || ready.length <= 1)) return p;
+  for (var round = 0; round < 2; round++){
+    while (bag.length){
+      var p = findReady(bag.pop());
+      if (p && !exclude[p.id]) return p;
+    }
+    bag = shuffle(ready.map(function(x){ return x.id; }));
   }
-  return ready[Math.floor(Math.random() * ready.length)];
+  return null;
 }
 function removePhoto(id){
   for (var i = ready.length - 1; i >= 0; i--) if (ready[i].id === id) ready.splice(i, 1);
@@ -272,15 +276,15 @@ function removePhoto(id){
   var els = document.querySelectorAll('[data-id="' + id + '"]');
   for (var k = 0; k < els.length; k++){
     var el = els[k];
-    if (el.className.indexOf('tile') >= 0) fillTile(el);
+    if (el.className.indexOf('tile') >= 0){ if (mode === 'mosaico') MOS.init(); break; }
     else if (el.parentNode) el.parentNode.removeChild(el);
   }
 }
 function onReady(){
   var st = $('stage');
   if (mode === 'mosaico'){
-    var tiles = st.getElementsByClassName('tile');
-    for (var i = 0; i < tiles.length; i++) if (!tiles[i].getAttribute('data-id')) fillTile(tiles[i]);
+    var want = Math.min(ready.length, MOS_MAX);
+    if (st.getElementsByClassName('tile').length < want) MOS.init();
   } else if (!st.children.length){ schedule(true); }
 }
 
@@ -304,7 +308,10 @@ var POL = {
     var cur = null, cards = st.getElementsByClassName('pol');
     for (var i = 0; i < cards.length; i++) if (cards[i].getAttribute('data-main') === '1') cur = cards[i];
     var ex = {}; if (cur) ex[cur.getAttribute('data-id')] = 1;
-    var p = nextPhoto(ex); if (!p) return;
+    var p = nextPhoto(ex); if (!p) return;   // una sola foto: resta ferma
+    var dup = st.querySelectorAll('.pol[data-id="' + p.id + '"]');
+    for (var di = 0; di < dup.length; di++) st.removeChild(dup[di]);
+    cards = st.getElementsByClassName('pol');
     var cw = Math.min(sh * 0.96 / 1.425, sw * (document.body.className === 'portrait' ? 0.72 : 0.46));
     var h = polH(cw);
     if (cur){
@@ -328,45 +335,54 @@ var POL = {
 };
 
 /* ---------- MOSAICO ---------- */
+var MOS_MAX = 12;
 function fillTile(el, p){
-  var used = {}, tiles = $('stage').getElementsByClassName('tile');
-  for (var i = 0; i < tiles.length; i++){ var u = tiles[i].getAttribute('data-id'); if (u) used[u] = 1; }
-  p = p || nextPhoto(used);
-  if (!p){ el.removeAttribute('data-id'); el.style.opacity = '0'; return; }
   el.setAttribute('data-id', p.id);
   el.getElementsByTagName('img')[0].src = p.src;
   el.getElementsByTagName('div')[0].textContent = p.nome || '';
   el.style.opacity = '1';
 }
+function shownIds(){
+  var used = {}, tiles = $('stage').getElementsByClassName('tile');
+  for (var i = 0; i < tiles.length; i++){ var u = tiles[i].getAttribute('data-id'); if (u) used[u] = 1; }
+  return used;
+}
 var MOS = {
   init: function(){
-    var st = $('stage'), sw = st.clientWidth, sh = st.clientHeight, best = null;
-    for (var c = 2; c <= 6; c++) for (var r = 1; r <= 4; r++){
-      var n = c * r; if (n < 4 || n > 15) continue;
+    var st = $('stage'); st.innerHTML = '';
+    var n = Math.min(ready.length, MOS_MAX); if (!n) return;
+    var sw = st.clientWidth, sh = st.clientHeight, best = null;
+    for (var c = 1; c <= 6; c++){
+      var r = Math.ceil(n / c); if (r > 4) continue;
       var tw = Math.min(sw / c, (sh / r) / 1.32) * 0.9;
-      var cov = n * tw * tw * 1.32 / (sw * sh);
-      if (!best || cov > best.cov) best = { c:c, r:r, tw:tw, cov:cov };
+      if (!best || tw > best.tw) best = { c:c, r:r, tw:tw };
     }
-    var cellW = sw / best.c, cellH = sh / best.r, th = best.tw * 1.32;
-    for (var i = 0; i < best.c * best.r; i++){
-      var col = i % best.c, row = Math.floor(i / best.c);
+    var cellW = sw / best.c, cellH = sh / best.r, th = best.tw * 1.32, pad = best.tw * 0.04;
+    var imgH = (best.tw - pad * 2) * 1.25, capH = th - pad - imgH;
+    var offY = (sh - cellH * best.r) / 2;
+    for (var i = 0; i < n; i++){
+      var row = Math.floor(i / best.c), col = i % best.c;
+      var inRow = Math.min(best.c, n - row * best.c);
+      var offX = (sw - inRow * cellW) / 2;
       var d = document.createElement('div'); d.className = 'tile';
-      var pad = best.tw * 0.04;
       d.style.width = best.tw + 'px'; d.style.height = th + 'px'; d.style.padding = pad + 'px';
-      d.style.left = (col * cellW + (cellW - best.tw) / 2) + 'px';
-      d.style.top = (row * cellH + (cellH - th) / 2) + 'px';
+      d.style.left = (offX + col * cellW + (cellW - best.tw) / 2) + 'px';
+      d.style.top = (offY + row * cellH + (cellH - th) / 2) + 'px';
       var rot = 'rotate(' + rnd(-3, 3) + 'deg)';
       d.style.webkitTransform = d.style.transform = rot;
-      d.innerHTML = '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" style="height:' + ((best.tw - pad * 2) * 1.25) + 'px">' +
-        '<div class="cap" style="font-size:' + (best.tw * 0.11) + 'px;height:' + (th - pad - (best.tw - pad * 2) * 1.25) + 'px;line-height:' + (th - pad - (best.tw - pad * 2) * 1.25) + 'px"></div>';
-      st.appendChild(d); fillTile(d);
+      d.innerHTML = '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" style="height:' + imgH + 'px">' +
+        '<div class="cap" style="font-size:' + (best.tw * 0.11) + 'px;height:' + capH + 'px;line-height:' + capH + 'px"></div>';
+      st.appendChild(d);
+      var p = nextPhoto(shownIds()); if (p) fillTile(d, p);
     }
   },
   tick: function(){
-    var tiles = $('stage').getElementsByClassName('tile'); if (!tiles.length) return;
+    var tiles = $('stage').getElementsByClassName('tile');
+    if (!tiles.length || ready.length <= tiles.length) return;   // tutte già visibili: niente doppioni
+    var p = nextPhoto(shownIds()); if (!p) return;
     var el = tiles[Math.floor(Math.random() * tiles.length)];
     el.className = 'tile flip';
-    setTimeout(function(){ fillTile(el); el.className = 'tile'; }, 470);
+    setTimeout(function(){ fillTile(el, p); el.className = 'tile'; }, 470);
   }
 };
 
@@ -376,7 +392,7 @@ var KB = {
   tick: function(){
     var st = $('stage'), olds = st.getElementsByClassName('kb');
     var ex = {}; if (olds.length) ex[olds[olds.length - 1].getAttribute('data-id')] = 1;
-    var p = nextPhoto(ex); if (!p) return;
+    var p = nextPhoto(ex); if (!p) return;   // una sola foto: resta ferma
     var d = document.createElement('div'); d.className = 'kb'; d.setAttribute('data-id', p.id);
     var dur = (S.durata || 6) + 3;
     var cap = (p.nome ? '<b>' + esc(p.nome) + '</b>' : '') + (p.dedica ? (p.nome ? ' — ' : '') + esc(p.dedica) : '');
@@ -452,7 +468,11 @@ function startCake(){
   ck.className = 'on';
   var swap = function(){
     var slot = $('cslot'); if (!slot) return;
-    var p = nextPhoto(); if (!p) return;
+    var last = slot.lastChild, ex = {};
+    if (last) ex[last.getAttribute('data-id')] = 1;
+    var p = nextPhoto(ex); if (!p) return;
+    var olds = slot.querySelectorAll('.pol[data-id="' + p.id + '"]');
+    for (var oi = 0; oi < olds.length; oi++) slot.removeChild(olds[oi]);
     var H = window.innerHeight, Wd = window.innerWidth;
     var cw = Math.min(H * (port ? 0.55 : 0.58) / 1.425, Wd * 0.6);
     var c = makePol(p, cw);
