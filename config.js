@@ -9,6 +9,9 @@ var SW_CONFIG = {
   // Evento di default (se nell'URL non c'è ?e=...)
   EVENTO: 'vincenzo40',
 
+  // Logo di riserva nel sito (usato se non ne carichi uno dall'admin). Vuoto = nessuno
+  LOGO_FILE: 'logo.png',
+
   // Ogni quanti millisecondi il monitor controlla le foto nuove
   POLL_MS: 5000
 };

@@ -310,7 +310,7 @@ $('b-save').onclick = async () => { $('b-save').disabled = true; await save(read
 /* ---------- LOGO ---------- */
 async function loadLogoPrev(){
   const img = $('logoprev');
-  if (!S.logoFileId){ img.style.display = 'none'; return; }
+  if (!S.logoFileId){ if (CFG.LOGO_FILE){ img.src = CFG.LOGO_FILE; img.style.display = 'block'; } else img.style.display = 'none'; return; }
   try { const r = await apiGet({ a:'logo', e:EV }); if (r.data){ img.src = r.data; img.style.display = 'block'; } } catch(e){}
 }
 function resizeLogo(file){

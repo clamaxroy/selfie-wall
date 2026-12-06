@@ -180,9 +180,10 @@ function buildFloaters(){
   }
 }
 function updLogo(){
-  var show = S.logoFileId && (S.logoTemi || []).indexOf(S.temaWall) >= 0;
+  var show = (S.logoFileId || CFG.LOGO_FILE) && (S.logoTemi || []).indexOf(S.temaWall) >= 0;
   var el = $('h-logo');
   if (!show){ el.style.display = 'none'; return; }
+  if (!S.logoFileId){ if (el.getAttribute('src') !== CFG.LOGO_FILE) el.src = CFG.LOGO_FILE; el.style.display = 'block'; logoId = null; return; }
   if (logoId === S.logoFileId){ el.style.display = 'block'; return; }
   logoId = S.logoFileId;
   xhr(CFG.API_URL + '?a=logo&e=' + encodeURIComponent(EV) + '&t=' + Date.now(), function(err, r){

@@ -514,11 +514,12 @@ function bind(){
   $('ios-hint').hidden = !IS_IOS;
 }
 
+function imgLoad(src){ return new Promise(function(res){ var i = new Image(); i.onload = function(){ logoImg = i; res(); }; i.onerror = function(){ res(); }; i.src = src; }); }
 function loadLogo(){
-  if (!S.logoFileId) return Promise.resolve();
+  if (!S.logoFileId) return CFG.LOGO_FILE ? imgLoad(CFG.LOGO_FILE) : Promise.resolve();
   return apiGet({ a:'logo', e:EV }).then(function(r){
-    if (!r || !r.data) return;
-    return new Promise(function(res){ var i = new Image(); i.onload = function(){ logoImg = i; res(); }; i.onerror = res; i.src = r.data; });
+    if (!r || !r.data) return CFG.LOGO_FILE ? imgLoad(CFG.LOGO_FILE) : null;
+    return imgLoad(r.data);
   }).catch(function(){});
 }
 function loadFonts(){
