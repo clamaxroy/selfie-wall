@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
 <script src="config.js"></script>
 <script src="themes.js"></script>
+<script src="scenes.js"></script>
 <style>
 :root{--c1:#0A5BA8;--c2:#050505;--acc:#C9A227;--band:#050505;--txt:#fff}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -85,6 +86,21 @@ button{font-family:inherit;cursor:pointer;border:0}
 .selbar .hint{font-size:12px;opacity:.7;align-self:center}
 .lbl{font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;opacity:.75;width:100%;max-width:520px;margin-top:8px}
 
+/* Sticker viso */
+.modes{display:flex;gap:6px;background:rgba(0,0,0,.35);border-radius:14px;padding:4px;width:100%;max-width:520px;margin-top:10px;flex:0 0 auto}
+.modes button{flex:1;padding:10px 8px;border-radius:10px;background:transparent;color:#fff;font-weight:800;font-size:14px}
+.modes button.on{background:var(--acc);color:var(--band)}
+.scenes{display:flex;gap:8px;overflow-x:auto;width:100%;max-width:520px;padding:8px 2px 2px;scrollbar-width:none;flex:0 0 auto}
+.scenes::-webkit-scrollbar{display:none}
+.scn{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;width:74px;height:66px;border-radius:12px;background:rgba(0,0,0,.4);
+  color:#fff;font-size:11px;font-weight:700;border:2px solid transparent;gap:2px}
+.scn b{font-size:26px;line-height:1}
+.scn.on{border-color:#fff;background:rgba(255,255,255,.18)}
+#facebusy{position:absolute;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.55);font-weight:800;font-size:15px;text-align:center;padding:20px}
+#facebusy.on{display:flex}
+#facebusy .spinner{width:44px;height:44px;margin-bottom:12px}
+.note{font-size:12px;opacity:.85;text-align:center;max-width:520px;margin-top:6px}
+
 /* Sending / done */
 .spinner{width:60px;height:60px;border-radius:50%;border:6px solid rgba(255,255,255,.2);border-top-color:var(--acc);animation:spin 1s linear infinite;margin:0 auto 18px}
 #doneimg{width:min(78vw,340px);border-radius:8px;box-shadow:0 14px 40px rgba(0,0,0,.6);margin:6px auto 16px;display:block;animation:pop .7s ease}
@@ -142,7 +158,14 @@ button{font-family:inherit;cursor:pointer;border:0}
 <!-- EDITOR -->
 <section id="sc-edit" class="screen">
   <div class="topbar"><span class="t">Tema</span><div class="chips" id="chips-edit"></div></div>
-  <div class="stage" id="stage-edit"><canvas id="editcv" width="1080" height="1350"></canvas></div>
+  <div class="stage" id="stage-edit"><canvas id="editcv" width="1080" height="1350"></canvas>
+    <div id="facebusy"><div class="spinner"></div><div id="facebusy-t">✂️ Ritaglio il tuo viso…</div></div></div>
+  <div class="modes" id="modes">
+    <button data-m="photo" class="on">📸 Foto</button>
+    <button data-m="face">🤪 Sticker Viso</button>
+  </div>
+  <div class="scenes" id="scenes" hidden></div>
+  <div class="note" id="facenote" hidden></div>
   <div class="selbar" id="selbar"><span class="hint">Tocca uno sticker per aggiungerlo, trascinalo sulla foto</span></div>
   <div class="tray" id="tray"></div>
   <div class="lbl">Dedica (appare sullo schermo condiviso)</div>
@@ -188,6 +211,11 @@ var S = null, theme = 'oro', themes = [], logoImg = null;
 var stream = null, facing = 'user', timerOn = false, busy = false;
 var shot = null, stickers = [], sel = -1, drag = null;
 var finalBlob = null, finalUrl = null;
+var editMode = 'photo', sceneIdx = 0, sceneCache = {}, faceCv = null, faceFor = null, faceLM = null, faceLoading = null;
+var MP_VER = '1.3.0';
+var MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VER;
+var MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+var FACE_OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
 
 function $(id){ return document.getElementById(id); }
 function show(id){ Array.prototype.forEach.call(document.querySelectorAll('.screen'), function(s){ s.classList.toggle('on', s.id === id); }); }
@@ -295,7 +323,13 @@ function drawStickers(ctx, withSel){
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.r || 0);
     var bw, bh;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (s.t === 'e'){
+    if (s.t === 'f'){
+      if (!faceCv){ ctx.restore(); return; }
+      bh = s.s; bw = s.s * faceCv.width / faceCv.height;
+      ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+      ctx.drawImage(faceCv, -bw / 2, -bh / 2, bw, bh);
+      ctx.shadowColor = 'transparent';
+    } else if (s.t === 'e'){
       ctx.font = s.s + 'px ' + EMOJI_FONT; ctx.fillText(s.v, 0, s.s * 0.07);
       bw = s.s * 1.15; bh = s.s * 1.15;
     } else {
@@ -322,7 +356,7 @@ function fitStage(stageId, reserved){
   var w = Math.max(200, Math.min(avW, avH * 0.8));
   el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(w * 1.25) + 'px';
 }
-function layout(){ fitStage('stage-cam', 200); fitStage('stage-edit', 330); }
+function layout(){ fitStage('stage-cam', 200); fitStage('stage-edit', 400); }
 window.addEventListener('resize', layout);
 
 /* ---------- CAMERA ---------- */
@@ -372,7 +406,7 @@ function renderEdit(){
   if (raf) return;
   raf = requestAnimationFrame(function(){
     raf = 0; var ctx = $('editcv').getContext('2d');
-    drawFrame(ctx, shot); drawStickers(ctx, true);
+    drawFrame(ctx, baseImage()); drawStickers(ctx, true);
   });
 }
 function renderTray(){
@@ -405,7 +439,7 @@ function updSelBar(){
    ['↻', function(s){ s.r = (s.r || 0) + 0.26; }], ['🗑', null], ['✔️', 'done']].forEach(function(a){
     var btn = document.createElement('button'); btn.textContent = a[0];
     btn.onclick = function(){
-      if (a[1] === null){ stickers.splice(sel, 1); sel = -1; }
+      if (a[1] === null){ stickers.splice(sel, 1); sel = -1; if (editMode === 'face' && !hasFace()) setNote('Hai tolto il viso: tocca una scena per rimetterlo.'); }
       else if (a[1] === 'done'){ sel = -1; }
       else a[1](stickers[sel]);
       renderEdit(); updSelBar();
@@ -447,12 +481,119 @@ function bindEditor(){
 function goEdit(){
   stickers = []; sel = -1; $('in-dedica').value = '';
   show('sc-edit'); layout(); renderEdit(); updSelBar();
+  if (editMode === 'face') enterFace();
+}
+
+/* ---------- STICKER VISO ---------- */
+function baseImage(){ return editMode === 'face' ? sceneCanvas() : shot; }
+function sceneCanvas(){
+  var sc = SW_SCENES[sceneIdx], key = sc.id + '|' + theme;
+  if (!sceneCache[key]){
+    var c = document.createElement('canvas'); c.width = PW; c.height = PH;
+    sc.draw(c.getContext('2d'), PW, PH, T(), S, sc.head);
+    sceneCache[key] = c;
+  }
+  return sceneCache[key];
+}
+function hasFace(){ for (var i = 0; i < stickers.length; i++) if (stickers[i].t === 'f') return true; return false; }
+function setNote(t){ var n = $('facenote'); n.textContent = t || ''; n.hidden = !t; }
+function faceBusy(on, t){ $('facebusy').classList.toggle('on', !!on); if (t) $('facebusy-t').textContent = t; }
+function renderScenes(){
+  var box = $('scenes'); box.innerHTML = '';
+  SW_SCENES.forEach(function(sc, i){
+    var b = document.createElement('button'); b.className = 'scn' + (i === sceneIdx ? ' on' : '');
+    b.innerHTML = '<b>' + sc.emoji + '</b>' + sc.nome;
+    b.onclick = function(){ pickScene(i); };
+    box.appendChild(b);
+  });
+}
+function placeFace(){
+  var sc = SW_SCENES[sceneIdx];
+  stickers = stickers.filter(function(s){ return s.t !== 'f'; });
+  stickers.unshift({ t:'f', x: PX + sc.head.x, y: PY + sc.head.y, s: sc.head.h, r: 0 });
+  sel = -1;
+}
+function pickScene(i){
+  sceneIdx = i; renderScenes();
+  if (faceCv){ placeFace(); setNote('Scegli la scena 👇 e sposta o ingrandisci il viso come vuoi.'); }
+  renderEdit(); updSelBar();
+}
+function setMode(m){
+  editMode = m;
+  Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function(b){ b.classList.toggle('on', b.dataset.m === m); });
+  $('scenes').hidden = m !== 'face';
+  if (m === 'face') enterFace();
+  else { stickers = stickers.filter(function(s){ return s.t !== 'f'; }); sel = -1; setNote(''); renderEdit(); updSelBar(); }
+}
+function loadFaceModel(){
+  if (faceLM) return Promise.resolve(faceLM);
+  if (faceLoading) return faceLoading;
+  faceLoading = import(MP_BASE + '/vision_bundle.mjs').then(function(mp){
+    return mp.FilesetResolver.forVisionTasks(MP_BASE + '/wasm').then(function(files){
+      var opt = function(d){ return { baseOptions:{ modelAssetPath: MP_MODEL, delegate: d }, runningMode:'IMAGE', numFaces:1 }; };
+      return mp.FaceLandmarker.createFromOptions(files, opt('GPU')).catch(function(){ return mp.FaceLandmarker.createFromOptions(files, opt('CPU')); });
+    });
+  }).then(function(f){ faceLM = f; return f; }, function(e){ faceLoading = null; throw e; });
+  return faceLoading;
+}
+function facePolygon(){
+  var pts = null;
+  try {
+    var res = faceLM && faceLM.detect(shot);
+    var lm = res && res.faceLandmarks && res.faceLandmarks[0];
+    if (lm) pts = FACE_OVAL.map(function(i){ return { x: lm[i].x * PW, y: lm[i].y * PH }; });
+  } catch(e){ pts = null; }
+  if (!pts) return null;
+  var cx = 0, cy = 0; pts.forEach(function(p){ cx += p.x; cy += p.y; }); cx /= pts.length; cy /= pts.length;
+  return pts.map(function(p){
+    var dx = (p.x - cx) * 1.08, dy = (p.y - cy) * (p.y < cy ? 1.32 : 1.04);
+    return { x: Math.max(0, Math.min(PW, cx + dx)), y: Math.max(0, Math.min(PH, cy + dy)) };
+  });
+}
+function ellipsePolygon(){
+  var pts = [], cx = PW / 2, cy = PH * 0.42, rx = PW * 0.3, ry = PH * 0.36;
+  for (var i = 0; i < 48; i++){ var a = i / 48 * Math.PI * 2; pts.push({ x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry }); }
+  return pts;
+}
+function smoothPath(ctx, pts, ox, oy){
+  ctx.beginPath();
+  var n = pts.length, m0 = { x: (pts[n - 1].x + pts[0].x) / 2, y: (pts[n - 1].y + pts[0].y) / 2 };
+  ctx.moveTo(m0.x - ox, m0.y - oy);
+  for (var i = 0; i < n; i++){
+    var p = pts[i], q = pts[(i + 1) % n];
+    ctx.quadraticCurveTo(p.x - ox, p.y - oy, (p.x + q.x) / 2 - ox, (p.y + q.y) / 2 - oy);
+  }
+  ctx.closePath();
+}
+function cutFace(pts){
+  var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  pts.forEach(function(p){ minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); });
+  var B = 16, w = maxX - minX, h = maxY - minY;
+  var c = document.createElement('canvas'); c.width = Math.round(w + B * 2); c.height = Math.round(h + B * 2);
+  var x = c.getContext('2d'), ox = minX - B, oy = minY - B;
+  smoothPath(x, pts, ox, oy);
+  x.lineJoin = 'round'; x.lineWidth = B * 2; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.fill();
+  x.save(); smoothPath(x, pts, ox, oy); x.clip(); x.drawImage(shot, -ox, -oy); x.restore();
+  return c;
+}
+function enterFace(){
+  $('scenes').hidden = false; renderScenes();
+  if (faceCv && faceFor === shot){ placeFace(); renderEdit(); updSelBar(); return; }
+  faceBusy(true, '✂️ Ritaglio il tuo viso…'); setNote('');
+  var done = function(pts, fallback){
+    faceCv = cutFace(pts || ellipsePolygon()); faceFor = shot;
+    placeFace(); faceBusy(false); renderEdit(); updSelBar();
+    setNote(fallback ? 'Non ho trovato bene il viso: ho fatto un ritaglio centrale. Puoi spostarlo e ingrandirlo.' : 'Scegli la scena 👇 e sposta o ingrandisci il viso come vuoi.');
+  };
+  loadFaceModel().then(function(){
+    var pts = facePolygon(); done(pts, !pts);
+  }).catch(function(){ done(null, true); });
 }
 
 /* ---------- SEND & SAVE ---------- */
 function finalCanvas(){
   var c = document.createElement('canvas'); c.width = W; c.height = H;
-  var ctx = c.getContext('2d'); drawFrame(ctx, shot); drawStickers(ctx, false); return c;
+  var ctx = c.getContext('2d'); drawFrame(ctx, baseImage()); drawStickers(ctx, false); return c;
 }
 function send(){
   var c = finalCanvas();
@@ -511,6 +652,7 @@ function bind(){
   $('b-share').onclick = function(){ shareFile().catch(function(){}); };
   $('b-again').onclick = function(){ show('sc-camera'); layout(); drawOverlay(); startCam(); };
   bindEditor();
+  Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function(b){ b.onclick = function(){ if (editMode !== b.dataset.m) setMode(b.dataset.m); }; });
   $('ios-hint').hidden = !IS_IOS;
 }
 
