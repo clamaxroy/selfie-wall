@@ -20,6 +20,12 @@ var SW_THEMES = {
   azzurro:     { nome: 'Azzurro',     c1: '#2E9BE6', c2: '#0D3B7A', acc: '#FFFFFF', band: '#0D3B7A', txt: '#FFFFFF', pattern: 'plain',
                  emoji: ['⚽', '💙', '🌊', '🏆', '⭐'], testi: ['CAMPIONE!'] },
   neon:        { nome: 'Neon Party',  c1: '#FF2D95', c2: '#6A1BFF', acc: '#00E5FF', band: '#1A0533', txt: '#FFFFFF', pattern: 'gradient',
-                 emoji: ['🪩', '💜', '🕺', '💃', '⚡'], testi: ['PARTY!'] }
+                 emoji: ['🪩', '💜', '🕺', '💃', '⚡'], testi: ['PARTY!'] },
+  rosegold:    { nome: 'Rosa Gold',   c1: '#F2C4C0', c2: '#B76E79', acc: '#FFE3CF', band: '#3E2530', txt: '#FFFFFF', pattern: 'gradient',
+                 emoji: ['🌸', '💖', '🥂', '✨', '💐'], testi: ['CHEERS!'] },
+  tropicale:   { nome: 'Tropicale',   c1: '#00B4A0', c2: '#FF7A3D', acc: '#FFE066', band: '#0B3D3A', txt: '#FFFFFF', pattern: 'gradient',
+                 emoji: ['🌴', '🍹', '🌺', '☀️', '🍍'], testi: ['ALOHA!'] },
+  argento:     { nome: 'Argento Chic', c1: '#4A505A', c2: '#0E0F12', acc: '#D9DEE5', band: '#0E0F12', txt: '#FFFFFF', pattern: 'plain',
+                 emoji: ['🥂', '✨', '💎', '🖤', '🍾'], testi: ['CHEERS!'] }
 };
-var SW_ORDER = ['nerazzurro', 'oro', 'rossonero', 'bianconero', 'giallorosso', 'azzurro', 'neon'];
+var SW_ORDER = ['nerazzurro', 'oro', 'rossonero', 'bianconero', 'giallorosso', 'azzurro', 'neon', 'rosegold', 'tropicale', 'argento'];
