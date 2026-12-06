@@ -13,6 +13,7 @@
 <style>
 :root{--c1:#0A5BA8;--c2:#050505;--acc:#C9A227;--band:#050505;--txt:#fff}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
 html,body{height:100%;overflow:hidden}
 body{font-family:Montserrat,system-ui,-apple-system,sans-serif;color:#fff;background:#000;touch-action:manipulation}
 #bg{position:fixed;top:0;left:0;right:0;bottom:0;background:linear-gradient(160deg,var(--c1),var(--c2));transition:background .5s}
@@ -544,10 +545,23 @@ function goStep(n){
   renderEdit(); updSelBar();
   $('sc-edit').scrollTop = 0;
 }
+function resetEdit(){
+  stickers = []; sel = -1; drag = null;
+  editMode = 'photo'; sceneIdx = 0; faceCv = null; faceFor = null;
+  $('in-dedica').value = '';
+  Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function(b){ b.classList.toggle('on', b.dataset.m === 'photo'); });
+  $('scenes').hidden = true; setNote(''); faceBusy(false);
+  $('scenes').scrollLeft = 0; $('chips-edit').scrollLeft = 0; $('tray').scrollLeft = 0;
+}
+function restart(){   // Rifai / Scatta un altro: si riparte da zero, tema compreso
+  resetEdit();
+  var def = themes.indexOf(S.temaDefault) >= 0 ? S.temaDefault : themes[0];
+  applyTheme(def);
+  show('sc-camera'); layout(); drawOverlay(); startCam();
+}
 function goEdit(){
-  stickers = []; sel = -1; $('in-dedica').value = '';
+  resetEdit();
   show('sc-edit'); layout(); goStep(1);
-  if (editMode === 'face') enterFace();
 }
 
 /* ---------- STICKER VISO ---------- */
@@ -585,6 +599,7 @@ function placeFace(){
   sel = -1;
 }
 function pickScene(i){
+  if (editMode !== 'face') return;
   sceneIdx = i; renderScenes();
   if (faceCv){ placeFace(); }
   renderEdit(); updSelBar();
@@ -651,9 +666,12 @@ function enterFace(){
   $('scenes').hidden = false; renderScenes();
   if (faceCv && faceFor === shot){ placeFace(); renderEdit(); updSelBar(); return; }
   faceBusy(true, '✂️ Ritaglio il tuo viso…'); setNote('');
+  var forShot = shot;
   var done = function(pts, fallback){
+    faceBusy(false);
+    if (editMode !== 'face' || shot !== forShot) return;
     faceCv = cutFace(pts || ellipsePolygon()); faceFor = shot;
-    placeFace(); faceBusy(false); renderEdit(); updSelBar();
+    placeFace(); renderEdit(); updSelBar();
     setNote(fallback ? 'Non ho trovato bene il viso: ho fatto un ritaglio centrale. Puoi spostarlo e ingrandirlo.' : 'Scegli la scena qui sopra 👆');
   };
   var later = function(fn){ requestAnimationFrame(function(){ setTimeout(fn, 60); }); };
@@ -721,13 +739,13 @@ function bind(){
     img.onload = function(){ shot = newShot(img, img.naturalWidth, img.naturalHeight, false); URL.revokeObjectURL(u); stopCam(); goEdit(); };
     img.src = u; this.value = '';
   };
-  $('b-redo').onclick = function(){ show('sc-camera'); layout(); drawOverlay(); startCam(); };
+  $('b-redo').onclick = restart;
   $('b-prev').onclick = function(){ goStep(step - 1); };
   $('b-next').onclick = function(){ goStep(step + 1); };
   $('b-send').onclick = send;
   $('b-save').onclick = save;
   $('b-share').onclick = function(){ shareFile().catch(function(){}); };
-  $('b-again').onclick = function(){ show('sc-camera'); layout(); drawOverlay(); startCam(); };
+  $('b-again').onclick = restart;
   bindEditor();
   Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function(b){ b.onclick = function(){ if (editMode !== b.dataset.m) setMode(b.dataset.m); }; });
   $('ios-hint').hidden = !IS_IOS;
