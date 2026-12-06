@@ -47,13 +47,14 @@ body.landscape #h-logo{top:2vh;right:-24vw;height:13vh;max-width:18vw}
 /* portrait */
 body.portrait #hdr{top:2.5vh;left:5vw;width:90vw}
 body.portrait #h-title{font-size:1.6vh}
-body.portrait #h-name{font-size:7.5vh}
+body.portrait #h-name{font-size:6.8vh}
+body.portrait #h-logo{position:fixed;top:2.2vh;left:2.5vw;right:auto;bottom:auto;height:7.5vh;max-width:15vw}
 body.portrait #stage,body.portrait #empty{top:14vh;left:4vw;width:92vw;height:66vh}
 body.portrait #qrbox{bottom:2.5vh;left:5vw;width:90vw;height:14vh}
 body.portrait #qrimg{position:absolute;left:0;top:0;width:14vh;height:14vh}
 body.portrait .qr-t{position:absolute;left:17vh;top:1.5vh;text-align:left;font-size:2.3vh}
 body.portrait #counter{position:absolute;left:17vh;bottom:1vh;font-size:4vh}
-body.portrait #h-logo{top:0;right:0;height:9vh;max-width:20vw}
+
 
 /* polaroid */
 .pol{position:absolute;background:#fff;box-shadow:0 1.2vmin 4vmin rgba(0,0,0,.55);opacity:0;
@@ -146,9 +147,10 @@ function TH(){ return SW_THEMES[(S && S.temaWall) || 'nerazzurro'] || SW_THEMES.
 
 /* ---------- LAYOUT ---------- */
 function layout(){
-  document.body.className = window.innerHeight > window.innerWidth ? 'portrait' : 'landscape';
+  var hl = document.body.classList.contains('haslogo');
+  document.body.className = (window.innerHeight > window.innerWidth ? 'portrait' : 'landscape') + (hl ? ' haslogo' : '');
 }
-window.onresize = function(){ var old = document.body.className; layout(); if (old !== document.body.className && mode){ var m = mode; mode = ''; setMode(m); } };
+window.onresize = function(){ var old = document.body.classList.contains('portrait'); layout(); if (old !== document.body.classList.contains('portrait') && mode){ var m = mode; mode = ''; setMode(m); } };
 
 /* ---------- THEME / HEADER ---------- */
 function applyTheme(){
@@ -163,7 +165,7 @@ function applyTheme(){
   $('empty').style.color = '#fff';
   $('h-title').textContent = S.titolo || '';
   $('h-name').textContent = (S.festeggiato || 'Selfie Party').toUpperCase();
-  var e = $('empty'); e.style.fontSize = (document.body.className === 'portrait' ? 6 : 8) + 'vh';
+  var e = $('empty'); e.style.fontSize = (document.body.classList.contains('portrait') ? 6 : 8) + 'vh';
 }
 function buildFloaters(){
   var box = $('floaters'); box.innerHTML = '';
@@ -182,7 +184,8 @@ function buildFloaters(){
 function updLogo(){
   var show = (S.logoFileId || CFG.LOGO_FILE) && (S.logoTemi || []).indexOf(S.temaWall) >= 0;
   var el = $('h-logo');
-  if (!show){ el.style.display = 'none'; return; }
+  if (!show){ el.style.display = 'none'; document.body.classList.remove('haslogo'); return; }
+  document.body.classList.add('haslogo');
   if (!S.logoFileId){ if (el.getAttribute('src') !== CFG.LOGO_FILE) el.src = CFG.LOGO_FILE; el.style.display = 'block'; logoId = null; return; }
   if (logoId === S.logoFileId){ el.style.display = 'block'; return; }
   logoId = S.logoFileId;
@@ -241,7 +244,7 @@ function preload(p, isNew, tries){
   var im = new Image(), usedAlt = false;
   im.onload = function(){
     if (!known[p.id]) return;
-    p.src = im.src; ready.push(p); bag.unshift(p.id);
+    p.src = im.src; ready.push(p); bag.unshift(p.id); if (isNew) POL.pending = p.id;
     if (isNew){ spotQ.push(p); runSpot(); }
     onReady();
   };
@@ -273,6 +276,7 @@ function nextPhoto(exclude){
 function removePhoto(id){
   for (var i = ready.length - 1; i >= 0; i--) if (ready[i].id === id) ready.splice(i, 1);
   for (var j = spotQ.length - 1; j >= 0; j--) if (spotQ[j].id === id) spotQ.splice(j, 1);
+  if (mode === 'polaroid'){ POL.remove(id); return; }
   var els = document.querySelectorAll('[data-id="' + id + '"]');
   for (var k = 0; k < els.length; k++){
     var el = els[k];
@@ -285,7 +289,8 @@ function onReady(){
   if (mode === 'mosaico'){
     var want = Math.min(ready.length, MOS_MAX);
     if (st.getElementsByClassName('tile').length < want) MOS.init();
-  } else if (!st.children.length){ schedule(true); }
+  } else if (mode === 'polaroid'){ POL.sync(); if (!POL.main) schedule(true); }
+  else if (!st.children.length){ schedule(true); }
 }
 
 /* ---------- POLAROID ---------- */
@@ -301,38 +306,117 @@ function makePol(p, cw){
   return d;
 }
 function polH(cw){ return cw * 0.045 + (cw * 0.91) * 1.25 + cw * 0.24; }
+// Polaroid "tavolo": foto principale grande al centro, tutte le altre sparse come figurine
 var POL = {
-  init: function(){},
-  tick: function(){
-    var st = $('stage'), sw = st.clientWidth, sh = st.clientHeight;
-    var cur = null, cards = st.getElementsByClassName('pol');
-    for (var i = 0; i < cards.length; i++) if (cards[i].getAttribute('data-main') === '1') cur = cards[i];
-    var ex = {}; if (cur) ex[cur.getAttribute('data-id')] = 1;
-    var p = nextPhoto(ex); if (!p) return;   // una sola foto: resta ferma
-    var dup = st.querySelectorAll('.pol[data-id="' + p.id + '"]');
-    for (var di = 0; di < dup.length; di++) st.removeChild(dup[di]);
-    cards = st.getElementsByClassName('pol');
-    var cw = Math.min(sh * 0.96 / 1.425, sw * (document.body.className === 'portrait' ? 0.72 : 0.46));
-    var h = polH(cw);
-    if (cur){
-      cur.setAttribute('data-main', '0');
-      var l = rnd(-cw * 0.2, sw - cw * 0.8), t = rnd(-h * 0.2, sh - h * 0.8);
-      cur.style.left = l + 'px'; cur.style.top = t + 'px';
-      var tr = 'scale(.48) rotate(' + rnd(-18, 18) + 'deg)';
-      cur.style.webkitTransform = cur.style.transform = tr; cur.style.opacity = '.8';
+  G: null, slots: [], main: null, seed: 1, pending: null,
+  geom: function(){
+    var st = $('stage'), sw = st.clientWidth, sh = st.clientHeight, port = document.body.classList.contains('portrait');
+    var cw = Math.min(sh * 0.9 / 1.425, sw * (port ? 0.56 : 0.36)), H = polH(cw);
+    var mx = (sw - cw) / 2, my = (sh - H) / 2;
+    var need = Math.max(0, Math.min(ready.length - 1, 30)), best = null;
+    for (var sc = cw * 0.62; sc >= cw * 0.2; sc *= 0.93){
+      var h = polH(sc), gw = sc * 1.1, gh = h * 1.04;
+      var cols = Math.floor(sw / gw), rows = Math.floor(sh / gh);
+      if (cols < 1 || rows < 1) continue;
+      var gx = (sw - cols * gw) / 2, gy = (sh - rows * gh) / 2, cells = [];
+      for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++){
+        var cx = gx + gw * (c + 0.5), cy = gy + gh * (r + 0.5);
+        var ox = Math.min(cx + sc / 2, mx + cw * 0.97) - Math.max(cx - sc / 2, mx + cw * 0.03);
+        var oy = Math.min(cy + h / 2, my + H * 0.97) - Math.max(cy - h / 2, my + H * 0.03);
+        if (ox > 0 && oy > 0 && ox * oy > sc * h * 0.1) continue;   // non sotto la foto principale
+        cells.push({ x: cx, y: cy });
+      }
+      best = { sc: sc, h: h, cells: cells };
+      if (cells.length >= need) break;
     }
-    while (cards.length > 8){ st.removeChild(cards[0]); }
-    var c = makePol(p, cw);
-    c.setAttribute('data-main', '1');
-    c.style.left = (sw - cw) / 2 + 'px'; c.style.top = (sh - h) / 2 + 'px'; c.style.zIndex = ++z;
-    c.style.webkitTransform = c.style.transform = 'translateY(-30%) rotate(-25deg) scale(1.3)';
-    st.appendChild(c);
-    setTimeout(function(){
-      var tr2 = 'rotate(' + rnd(-4, 4) + 'deg)';
-      c.style.webkitTransform = c.style.transform = tr2; c.style.opacity = '1';
-    }, 60);
+    // ordine casuale ma stabile, così le figurine si spargono su tutto il tavolo
+    var rr = (function(seed){ return function(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; })(this.seed);
+    var cl = best ? best.cells.slice() : [];
+    for (var i = cl.length - 1; i > 0; i--){ var j = Math.floor(rr() * (i + 1)); var t = cl[i]; cl[i] = cl[j]; cl[j] = t; }
+    cl = cl.slice(0, need).map(function(q){
+      return { x: q.x + (rr() - 0.5) * best.sc * 0.16, y: q.y + (rr() - 0.5) * best.h * 0.1, rot: (rr() - 0.5) * 26 };
+    });
+    return { sw: sw, sh: sh, cw: cw, H: H, k: best ? best.sc / cw : 0.3, cells: cl };
+  },
+  place: function(el, x, y, k, rot){
+    var G = this.G;
+    el.style.left = (x - G.cw / 2) + 'px'; el.style.top = (y - G.H / 2) + 'px';
+    el.style.webkitTransform = el.style.transform = 'rotate(' + rot + 'deg) scale(' + k + ')';
+  },
+  card: function(p){ var c = makePol(p, this.G.cw); $('stage').appendChild(c); return c; },
+  shown: function(){
+    var o = {}; if (this.main) o[this.main.id] = 1; if (this.pending) o[this.pending] = 1;
+    this.slots.forEach(function(s){ if (s.id) o[s.id] = 1; }); return o;
+  },
+  layout: function(){
+    var st = $('stage'), old = this.slots, oldMain = this.main, oldCw = this.G ? this.G.cw : 0;
+    this.G = this.geom();
+    if (oldCw && Math.abs(oldCw - this.G.cw) > 2){ st.innerHTML = ''; old = []; oldMain = null; this.main = null; }
+    var slots = this.G.cells.map(function(c){ return { x: c.x, y: c.y, rot: c.rot, id: null, el: null, t: 0 }; });
+    var keep = old.filter(function(s){ return s.el && s.id && findReady(s.id); });
+    for (var i = 0; i < slots.length && i < keep.length; i++){ slots[i].id = keep[i].id; slots[i].el = keep[i].el; slots[i].t = keep[i].t; }
+    for (var j = slots.length; j < keep.length; j++) fadeOut(keep[j].el);
+    this.slots = slots;
+    var self = this;
+    slots.forEach(function(s, n){
+      if (!s.el){
+        var p = nextPhoto(self.shown()); if (!p) return;
+        s.id = p.id; s.el = self.card(p); s.t = Date.now() - n; s.el.style.zIndex = 5 + n;
+        self.place(s.el, s.x, s.y - 40, self.G.k * 0.8, s.rot);
+        (function(s, el){ setTimeout(function(){
+          el.style.opacity = '1';
+          if (self.slots.indexOf(s) >= 0 && s.el === el) self.place(el, s.x, s.y, self.G.k, s.rot);
+        }, 60 + n * 70); })(s, s.el);
+      } else {
+        s.el.style.opacity = '1'; self.place(s.el, s.x, s.y, self.G.k, s.rot);
+      }
+    });
+    if (this.main && this.main.el) this.place(this.main.el, this.G.sw / 2, this.G.sh / 2, 1, this.main.rot);
+  },
+  init: function(){ this.G = null; this.slots = []; this.main = null; this.seed = Math.floor(Math.random() * 1e6) + 1; $('stage').innerHTML = ''; if (ready.length) this.layout(); },
+  sync: function(){   // chiamata quando cambia il numero di foto
+    var need = Math.max(0, Math.min(ready.length - 1, 30));
+    if (!this.G || this.slots.length !== need) this.layout();
+  },
+  remove: function(id){
+    if (this.main && this.main.id === id){ fadeOut(this.main.el); this.main = null; }
+    this.slots.forEach(function(s){ if (s.id === id){ fadeOut(s.el); s.id = null; s.el = null; } });
+    this.layout();
+  },
+  tick: function(){
+    if (!this.G) this.layout();
+    var ex = {}; if (this.main) ex[this.main.id] = 1;
+    var pend = this.pending && !ex[this.pending] ? findReady(this.pending) : null;
+    this.pending = null;
+    var p = pend || nextPhoto(ex); if (!p) return;   // una sola foto: resta ferma
+    var self = this, G = this.G, old = this.main, slot = null, el = null;
+    for (var i = 0; i < this.slots.length; i++) if (this.slots[i].id === p.id){ slot = this.slots[i]; el = slot.el; }
+    if (!slot && this.slots.length && old){   // la vecchia principale prende il posto della figurina più vecchia
+      slot = this.slots[0]; this.slots.forEach(function(s){ if (s.t < slot.t) slot = s; });
+      if (slot.el) fadeOut(slot.el);
+    }
+    var rot = rnd(-3, 3);
+    if (el){   // la figurina vola al centro
+      el.style.zIndex = ++z + 100; this.place(el, G.sw / 2, G.sh / 2, 1, rot);
+    } else {   // foto nuova: cade dall'alto
+      el = this.card(p); el.style.zIndex = ++z + 100;
+      this.place(el, G.sw / 2, G.sh / 2 - G.sh * 0.35, 1.25, -20);
+      setTimeout(function(){ el.style.opacity = '1'; if (self.main && self.main.el === el) self.place(el, self.G.sw / 2, self.G.sh / 2, 1, rot); }, 60);
+    }
+    if (old){
+      if (slot){ slot.id = old.id; slot.el = old.el; slot.t = Date.now(); old.el.style.zIndex = 5 + Math.floor(Math.random() * 40); this.place(old.el, slot.x, slot.y, G.k, slot.rot); }
+      else fadeOut(old.el);
+    } else if (slot){   // primo giro: riempi il posto lasciato libero
+      this.main = { id: p.id, el: el, rot: rot };
+      var q = nextPhoto(this.shown());
+      if (q){ var ne = this.card(q); slot.id = q.id; slot.el = ne; slot.t = Date.now(); ne.style.zIndex = 5; this.place(ne, slot.x, slot.y - 40, G.k * 0.8, slot.rot);
+        setTimeout(function(){ ne.style.opacity = '1'; if (self.slots.indexOf(slot) >= 0 && slot.el === ne) self.place(ne, slot.x, slot.y, self.G.k, slot.rot); }, 60); }
+      else { slot.id = null; slot.el = null; }
+    }
+    this.main = { id: p.id, el: el, rot: rot };
   }
 };
+function fadeOut(el){ if (!el) return; el.style.opacity = '0'; setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 1100); }
 
 /* ---------- MOSAICO ---------- */
 var MOS_MAX = 12;
@@ -459,7 +543,7 @@ function confetti(n){
 /* ---------- MOMENTO TORTA ---------- */
 function startCake(){
   cakeOn = true;
-  var ck = $('cake'), t = TH(), port = document.body.className === 'portrait';
+  var ck = $('cake'), t = TH(), port = document.body.classList.contains('portrait');
   ck.style.background = 'linear-gradient(160deg,' + t.c1 + ',' + t.c2 + ')';
   ck.innerHTML =
     '<div class="ct" style="top:' + (port ? 4 : 5) + 'vh;font-size:' + (port ? 7 : 11) + 'vh;color:' + t.acc + '">🎂 TANTI AUGURI 🎂</div>' +
