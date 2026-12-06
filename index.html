@@ -771,7 +771,30 @@ function headMask(src){
       [-1, 1].forEach(function(sd){ ex.beginPath(); ex.ellipse(sd * fw * 0.52, -fh * 0.05, fw * 0.13, fh * 0.17, 0, 0, Math.PI * 2); ex.fill(); });
       ex.setTransform(1, 0, 0, 1, 0, 0);
       ex.globalCompositeOperation = 'destination-in'; ex.drawImage(PM, 0, 0, w, h);
-      m.drawImage(E, 0, 0);
+      ex.globalCompositeOperation = 'source-over';
+      // solo pixel color pelle (esclude sedie, cuffie scure, sfondo)
+      var S = document.createElement('canvas'); S.width = w; S.height = h;
+      var sxc = S.getContext('2d'); sxc.drawImage(src, 0, 0, w, h);
+      var sd2 = sxc.getImageData(0, 0, w, h).data, sr = 0, sg = 0, sb = 0, sn = 0;
+      [50, 280, 101, 330, 187, 411].forEach(function(li){
+        var p = P(li), px = Math.round(p.x), py = Math.round(p.y);
+        for (var yy = py - 4; yy <= py + 4; yy++) for (var xx = px - 4; xx <= px + 4; xx++){
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          var o = (yy * w + xx) * 4; sr += sd2[o]; sg += sd2[o + 1]; sb += sd2[o + 2]; sn++;
+        }
+      });
+      if (sn){
+        sr /= sn; sg /= sn; sb /= sn; var SS = sr + sg + sb || 1, cr = sr / SS, cg = sg / SS;
+        var eid = ex.getImageData(0, 0, w, h), ed = eid.data;
+        for (var o2 = 0; o2 < ed.length; o2 += 4){
+          if (!ed[o2 + 3]) continue;
+          var r2 = sd2[o2], g2 = sd2[o2 + 1], b2 = sd2[o2 + 2], s2 = r2 + g2 + b2 || 1;
+          var dc = Math.abs(r2 / s2 - cr) + Math.abs(g2 / s2 - cg), lr = s2 / SS;
+          if (dc > 0.075 || lr < 0.38 || lr > 1.6) ed[o2 + 3] = 0;
+        }
+        ex.putImageData(eid, 0, 0);
+        m.save(); m.filter = 'blur(2px)'; m.drawImage(E, 0, 0); m.restore();
+      }
     } catch(e){ m.setTransform(1, 0, 0, 1, 0, 0); }
   }
   // tieni solo la parte collegata alla testa (via pezzi staccati di altre persone/oggetti)
