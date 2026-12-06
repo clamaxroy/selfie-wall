@@ -739,6 +739,29 @@ function headMask(src){
     var top = pts.map(function(p){ return { x: cx + (p.x - cx) * 1.03, y: p.y < cy ? cy + (p.y - cy) * 1.25 : p.y }; });
     smoothPath(m, top, 0, 0); m.fill();
   }
+  // tieni solo la parte collegata alla testa (via pezzi staccati di altre persone/oggetti)
+  try {
+    var q = 4, qw = Math.ceil(w / q), qh = Math.ceil(h / q);
+    var Q = document.createElement('canvas'); Q.width = qw; Q.height = qh;
+    var qx = Q.getContext('2d'); qx.drawImage(M, 0, 0, qw, qh);
+    var qd = qx.getImageData(0, 0, qw, qh), dd = qd.data, seen = new Uint8Array(qw * qh), stack = [];
+    var sx0 = Math.round(cx / q), sy0 = Math.round(cy / q);
+    if (dd[(sy0 * qw + sx0) * 4 + 3] > 90){ stack.push(sy0 * qw + sx0); seen[sy0 * qw + sx0] = 1; }
+    while (stack.length){
+      var k = stack.pop(), kx = k % qw, ky = (k - kx) / qw;
+      [k - 1, k + 1, k - qw, k + qw].forEach(function(n, j){
+        if ((j === 0 && kx === 0) || (j === 1 && kx === qw - 1) || n < 0 || n >= qw * qh || seen[n]) return;
+        if (dd[n * 4 + 3] > 90){ seen[n] = 1; stack.push(n); }
+      });
+    }
+    for (var z = 0; z < qw * qh; z++){ dd[z * 4] = dd[z * 4 + 1] = dd[z * 4 + 2] = 255; dd[z * 4 + 3] = seen[z] ? 255 : 0; }
+    qx.putImageData(qd, 0, 0);
+    var K = document.createElement('canvas'); K.width = w; K.height = h;
+    var kc = K.getContext('2d');   // maschera "tenuta", allargata per non rovinare i bordi veri
+    for (var g = 0; g < 8; g++){ var an = g / 8 * Math.PI * 2; kc.drawImage(Q, Math.cos(an) * 10, Math.sin(an) * 10, w, h); }
+    kc.drawImage(Q, 0, 0, w, h);
+    m.globalCompositeOperation = 'destination-in'; m.drawImage(K, 0, 0); m.globalCompositeOperation = 'source-over';
+  } catch(e){}
   // bordi morbidi
   var S2 = document.createElement('canvas'); S2.width = w; S2.height = h;
   var s2 = S2.getContext('2d'); s2.filter = 'blur(1.5px)'; s2.drawImage(M, 0, 0); s2.filter = 'none';
