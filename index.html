@@ -710,10 +710,13 @@ function headMask(src){
   var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
   pts.forEach(function(p){ minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); });
   var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, fw = maxX - minX, fh = maxY - minY;
-  pts = pts.map(function(p){ return { x: cx + (p.x - cx) * 1.05, y: cy + (p.y - cy) * (p.y < cy ? 1.06 : 1.02) }; });
+  pts = pts.map(function(p){ return { x: cx + (p.x - cx) * 1.04, y: cy + (p.y - cy) * (p.y < cy ? 1.06 : 1.02) }; });
   var M = document.createElement('canvas'); M.width = w; M.height = h;
   var m = M.getContext('2d');
   m.fillStyle = '#fff'; smoothPath(m, pts, 0, 0); m.fill();
+  // fronte: collega il viso all'attaccatura dei capelli
+  var brow = pts.map(function(p){ return { x: cx + (p.x - cx) * 0.97, y: p.y < cy ? cy + (p.y - cy) * 1.22 : Math.min(p.y, cy + fh * 0.05) }; });
+  smoothPath(m, brow, 0, 0); m.fill();
   var hairOk = false;
   if (hairSeg){
     try {
@@ -721,14 +724,13 @@ function headMask(src){
       var arr = mk.getAsFloat32Array(), mw = mk.width, mh = mk.height;
       var T = document.createElement('canvas'); T.width = mw; T.height = mh;
       var tx = T.getContext('2d'), id = tx.createImageData(mw, mh), d = id.data;
-      for (var i = 0; i < arr.length; i++){ var a = (arr[i] - 0.35) / 0.3; a = a < 0 ? 0 : (a > 1 ? 1 : a); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; d[i * 4 + 3] = a * 255; }
+      for (var i = 0; i < arr.length; i++){ var a = (arr[i] - 0.45) / 0.25; a = a < 0 ? 0 : (a > 1 ? 1 : a); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; d[i * 4 + 3] = a * 255; }
       tx.putImageData(id, 0, 0);
       if (r.close) r.close();
       // solo i capelli intorno a questa testa (niente altre persone o spalle)
       m.save(); m.beginPath();
-      m.ellipse(cx, cy - fh * 0.18, fw * 0.98, fh * 0.92, 0, 0, Math.PI * 2);
-      m.rect(0, 0, 0, 0); m.clip();
-      m.beginPath(); m.rect(0, 0, w, maxY - fh * 0.08); m.clip();
+      m.ellipse(cx, cy - fh * 0.22, fw * 0.8, fh * 0.92, 0, 0, Math.PI * 2); m.clip();
+      m.beginPath(); m.rect(0, 0, w, cy + fh * 0.18); m.clip();
       m.drawImage(T, 0, 0, w, h);
       m.restore(); hairOk = true;
     } catch(e){ hairOk = false; }
