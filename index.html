@@ -186,6 +186,13 @@ html.home #home{display:block}
 #home .card h3{font-size:19px;margin-bottom:8px}
 #home .card p{font-size:15px;line-height:1.5;opacity:.82}
 #home .feats{display:grid;grid-template-columns:1fr;gap:14px}
+#home .gsub{text-align:center;opacity:.82;margin:-14px auto 22px;max-width:560px;font-size:15px;line-height:1.5}
+#home .gallery{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#home .gallery figure{margin:0;background:#fff;padding:8px 8px 0;border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+#home .gallery figure:nth-child(odd){transform:rotate(-1.5deg)}
+#home .gallery figure:nth-child(even){transform:rotate(1.5deg)}
+#home .gallery img{display:block;width:100%;height:auto;border-radius:2px}
+#home .gallery figcaption{color:#2a2a2a;font-weight:700;font-size:13px;text-align:center;padding:8px 0 10px}
 #home .feats .card{display:flex;gap:14px;align-items:flex-start}
 #home .feats .ic{font-size:30px;line-height:1}
 #home .chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
@@ -200,6 +207,7 @@ html.home #home{display:block}
   #home .ctas{justify-content:flex-start}
   #home .steps{grid-template-columns:repeat(3,1fr)}
   #home .feats{grid-template-columns:repeat(2,1fr)}
+  #home .gallery{grid-template-columns:repeat(4,1fr);gap:22px}
 }
 /* editor compatto: più spazio per foto e opzioni sui telefoni bassi */
 #sc-edit .ptitle{margin:6px 0 0;gap:8px}
@@ -259,6 +267,15 @@ html.home #home{display:block}
       <div class="card"><div class="n">1</div><h3>Scansiona il QR</h3><p>Il QR code è sui tavoli, sull'invito o direttamente sullo schermo. Si apre una pagina dedicata al tuo evento.</p></div>
       <div class="card"><div class="n">2</div><h3>Scatta e personalizza</h3><p>Cornice a tema, adesivi, dedica e lo Sticker Viso: il volto dell'ospite su un calciatore, un astronauta, una rockstar e tanti altri personaggi.</p></div>
       <div class="card"><div class="n">3</div><h3>Appare sullo schermo</h3><p>Le foto arrivano in diretta sul monitor: stile Polaroid, Mosaico o Cinema, con l'ultima foto sempre in primo piano.</p></div>
+    </div>
+
+    <h2>Le foto dei tuoi ospiti</h2>
+    <p class="gsub">Ogni evento ha la sua cornice: colori, titolo e dedica su misura. Ecco qualche esempio.</p>
+    <div class="gallery">
+      <figure><img src="esempio-1.jpg" alt="Selfie di gruppo con cornice Summer Party" loading="lazy" width="720" height="1080"><figcaption>🏖️ Festa aziendale estiva</figcaption></figure>
+      <figure><img src="esempio-2.jpg" alt="Selfie tra colleghe con cornice Team Night" loading="lazy" width="720" height="1080"><figcaption>🏢 Serata di team</figcaption></figure>
+      <figure><img src="esempio-3.jpg" alt="Selfie di gruppo con cornice per i 50 anni di Marco" loading="lazy" width="720" height="1080"><figcaption>🎂 Compleanno</figcaption></figure>
+      <figure><img src="esempio-4.jpg" alt="Selfie al tavolo con cornice del matrimonio di Sofia e Lorenzo" loading="lazy" width="720" height="1080"><figcaption>💍 Matrimonio</figcaption></figure>
     </div>
 
     <h2>Cosa include</h2>
