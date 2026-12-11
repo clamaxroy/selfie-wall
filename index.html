@@ -104,12 +104,12 @@ button{font-family:inherit;cursor:pointer;border:0}
 .lbl{font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;opacity:.75;width:100%;max-width:520px;margin-top:8px}
 
 /* Passaggi */
-.ptitle{display:flex;align-items:baseline;gap:10px;width:100%;max-width:520px;margin:12px 0 2px;flex:0 0 auto}
+.ptitle{display:flex;align-items:baseline;gap:10px;width:100%;max-width:520px;margin:8px 0 2px;flex:0 0 auto}
 .ptitle span{font-size:12px;font-weight:800;letter-spacing:1px;padding:3px 8px;border-radius:20px;background:var(--acc);color:var(--band)}
 .ptitle b{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:28px;letter-spacing:.5px}
 .panel{display:none;flex-direction:column;align-items:center;width:100%;max-width:520px;flex:0 0 auto}
 .panel.on{display:flex}
-.stepnav{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:520px;margin-top:auto;padding:16px 0 4px;flex:0 0 auto;position:sticky;bottom:0;z-index:5;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.55) 35%)}
+.stepnav{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:520px;margin-top:auto;padding:10px 0 2px;flex:0 0 auto;position:sticky;bottom:0;z-index:5;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.55) 35%)}
 .navbtn{min-width:118px;padding:13px 16px;border-radius:14px;font-weight:800;font-size:15px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)}
 .navbtn.next{background:var(--acc);color:var(--band);border-color:transparent}
 .navbtn:disabled{opacity:.45}
@@ -122,8 +122,8 @@ button{font-family:inherit;cursor:pointer;border:0}
 /* Scelte a schermata singola */
 .psub{width:100%;max-width:520px;font-size:12.5px;opacity:.8;margin:-2px 0 4px;flex:0 0 auto}
 .bigmodes{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:6px}
-.bigmodes button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;border-radius:16px;background:rgba(0,0,0,.4);color:#fff;font-weight:800;font-size:16px;border:2px solid transparent}
-.bigmodes button b{font-size:38px;line-height:1}
+.bigmodes button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 8px;border-radius:16px;background:rgba(0,0,0,.4);color:#fff;font-weight:800;font-size:16px;border:2px solid transparent}
+.bigmodes button b{font-size:30px;line-height:1}
 .bigmodes button small{font-size:11px;font-weight:600;opacity:.8}
 .bigmodes button.on{border-color:var(--acc);background:rgba(255,255,255,.14)}
 .bigmodes button:disabled{opacity:.7}
@@ -573,7 +573,9 @@ function fitEdit(){
   Array.prototype.forEach.call(scr.children, function(el){
     if (el === st) return;
     var r = el.getBoundingClientRect(); if (!r.height) return;
-    var ecs = getComputedStyle(el); others += r.height + (parseFloat(ecs.marginTop) || 0) + (parseFloat(ecs.marginBottom) || 0);
+    others += r.height;
+    if (el.classList.contains('stepnav')) return;   // margin-top:auto = spazio libero, non va contato
+    var ecs = getComputedStyle(el); others += (parseFloat(ecs.marginTop) || 0) + (parseFloat(ecs.marginBottom) || 0);
   });
   var avH = window.innerHeight - others - 4, avW = Math.min(window.innerWidth - 16, 560);
   var w = Math.max(220, Math.min(avW, avH / ratio));
