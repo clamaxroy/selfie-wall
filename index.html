@@ -598,7 +598,7 @@ var editW = 0;
 function fitEdit(){
   var scr = $('sc-edit'), st = $('stage-edit'), cv = $('editcv');
   if (!scr || !st) return;
-  var full = cur() === 'invio', ratio = full ? H / W : (PY + PH) / W;
+  var ratio = (PY + PH) / W;   // la fascia con nome/età si vede solo dopo l'invio (schermata salva foto)
   var cs = getComputedStyle(scr), others = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
   Array.prototype.forEach.call(scr.children, function(el){
     if (el === st) return;
