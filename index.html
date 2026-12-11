@@ -396,7 +396,7 @@ var S = null, theme = 'oro', themes = [], logoImg = null;
 var stream = null, facing = 'user', timerOn = false, busy = false;
 var shot = null, stickers = [], sel = -1, drag = null;
 var finalBlob = null, finalUrl = null;
-var frameChosen = false, step = 0, editMode = 'photo', sceneIdx = -1, sceneCache = {}, faceCv = null, faceFor = null, faceLM = null, faceLoading = null;
+var frameChosen = false, step = 0, editMode = 'photo', sceneIdx = -1, sceneCache = {}, faceCv = null, faceCvs = [], faceFor = null, faceLM = null, faceLoading = null;
 var MP_VER = '1.3.0';
 var MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VER;
 var MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
@@ -530,10 +530,11 @@ function drawStickers(ctx, withSel){
     var bw, bh;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (s.t === 'f'){
-      if (!faceCv){ ctx.restore(); return; }
-      bh = s.s; bw = s.s * faceCv.width / faceCv.height;
+      var fc = faceCvs[s.i || 0] || faceCv;
+      if (!fc){ ctx.restore(); return; }
+      bh = s.s; bw = s.s * fc.width / fc.height;
       ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
-      ctx.drawImage(faceCv, -bw / 2, -bh / 2, bw, bh);
+      ctx.drawImage(fc, -bw / 2, -bh / 2, bw, bh);
       ctx.shadowColor = 'transparent';
     } else if (s.t === 'e'){
       ctx.font = s.s + 'px ' + EMOJI_FONT; ctx.fillText(s.v, 0, s.s * 0.07);
@@ -743,7 +744,7 @@ function goStep(n){
 }
 function resetEdit(){
   stickers = []; sel = -1; drag = null;
-  editMode = 'photo'; sceneIdx = -1; faceCv = null; faceFor = null; frameChosen = false;
+  editMode = 'photo'; sceneIdx = -1; faceCv = null; faceCvs = []; faceFor = null; frameChosen = false;
   Array.prototype.forEach.call(document.querySelectorAll('.chip'), function(c){ c.classList.remove('on'); });
   $('in-dedica').value = '';
   Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function(b){ b.classList.toggle('on', b.dataset.m === 'photo'); });
@@ -778,7 +779,10 @@ function baseImage(){
 }
 function previewFace(){
   stickers = stickers.filter(function(s){ return s.t !== 'f'; });
-  stickers.unshift({ t:'f', x: PX + PW / 2, y: PY + PH * 0.48, s: PH * 0.72, r: 0 });
+  if (faceCvs.length > 1){   // gruppo: ogni viso al suo posto nella foto, un po' più grande
+    var fl = faceCvs.map(function(c, i){ return { t:'f', i: i, x: PX + c._cx, y: PY + c._cy, s: Math.min(PH * 0.6, c.height * 1.25), r: 0 }; });
+    stickers = fl.concat(stickers);
+  } else stickers.unshift({ t:'f', i: 0, x: PX + PW / 2, y: PY + PH * 0.48, s: PH * 0.72, r: 0 });
   sel = -1;
 }
 function sceneCanvas(){
@@ -813,7 +817,16 @@ function placeFace(){
   stickers = stickers.filter(function(s){ return s.t !== 'f'; });
   // effetto caricatura: testa 2x rispetto al personaggio, in alto nella foto
   var fs = sc.head.h * FACE_ZOOM;
-  stickers.unshift({ t:'f', x: PX + sc.head.x, y: PY + Math.max(sc.head.y, fs / 2 + 12), s: fs, r: 0 });
+  var fl = [{ t:'f', i: 0, x: PX + sc.head.x, y: PY + Math.max(sc.head.y, fs / 2 + 12), s: fs, r: 0 }];
+  // gruppo: gli altri visi ai lati del personaggio (a sinistra chi era a sinistra nella foto)
+  var mainX = faceCvs[0] ? faceCvs[0]._cx : PW / 2, L = [[130, 300], [130, 770]], R = [[870, 300], [870, 770]], X = [[500, 960], [300, 960], [700, 960]];
+  faceCvs.slice(1).map(function(c, k){ return { c: c, i: k + 1 }; })
+    .sort(function(a, b){ return a.c._cx - b.c._cx; })
+    .forEach(function(o){
+      var slot = (o.c._cx < mainX ? L.shift() || R.shift() : R.shift() || L.shift()) || X.shift() || [500, 540];
+      fl.push({ t:'f', i: o.i, x: PX + slot[0], y: PY + slot[1], s: 330, r: 0 });
+    });
+  stickers = fl.concat(stickers);
   sel = -1;
 }
 function pickScene(i){
@@ -837,7 +850,7 @@ function loadFaceModel(){
   if (faceLoading) return faceLoading;
   faceLoading = import(MP_BASE + '/vision_bundle.mjs').then(function(mp){
     return mp.FilesetResolver.forVisionTasks(MP_BASE + '/wasm').then(function(files){
-      var opt = function(d){ return { baseOptions:{ modelAssetPath: MP_MODEL, delegate: d }, runningMode:'IMAGE', numFaces:1 }; };
+      var opt = function(d){ return { baseOptions:{ modelAssetPath: MP_MODEL, delegate: d }, runningMode:'IMAGE', numFaces:6 }; };
       var fl = mp.FaceLandmarker.createFromOptions(files, opt('GPU')).catch(function(){ return mp.FaceLandmarker.createFromOptions(files, opt('CPU')); });
       var hs = mp.ImageSegmenter.createFromOptions(files, { baseOptions:{ modelAssetPath: HAIR_MODEL, delegate:'CPU' }, runningMode:'IMAGE', outputCategoryMask:false, outputConfidenceMasks:true })
         .then(function(x){ hairSeg = x; }, function(){ hairSeg = null; });
@@ -869,9 +882,34 @@ function segMask(seg, src, lo, hi){
   if (r.close) r.close();
   return T;
 }
-function headMask(src){
-  var w = src.width, h = src.height, lm = null;
-  try { var res = faceLM && faceLM.detect(src); lm = res && res.faceLandmarks && res.faceLandmarks[0]; } catch(e){ lm = null; }
+// segmentazioni calcolate una sola volta per foto (servono a tutti i visi del gruppo)
+var segC = null;
+function cachedSeg(kind, seg, src, lo, hi){
+  if (!segC || segC.src !== src) segC = { src: src };
+  if (!segC[kind]) segC[kind] = segMask(seg, src, lo, hi);
+  return segC[kind];
+}
+function cachedPixels(src){
+  if (!segC || segC.src !== src) segC = { src: src };
+  if (!segC.px){ var c = document.createElement('canvas'); c.width = src.width; c.height = src.height; var x = c.getContext('2d'); x.drawImage(src, 0, 0); segC.px = x.getImageData(0, 0, src.width, src.height).data; }
+  return segC.px;
+}
+// tutti i visi della foto (max 6), dal più grande; ignora le facce piccole sullo sfondo
+function headMasks(src){
+  var lms = [];
+  try { var res = faceLM && faceLM.detect(src); lms = (res && res.faceLandmarks) || []; } catch(e){ lms = []; }
+  var info = lms.map(function(lm){
+    var x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+    FACE_OVAL.forEach(function(i){ x0 = Math.min(x0, lm[i].x); x1 = Math.max(x1, lm[i].x); y0 = Math.min(y0, lm[i].y); y1 = Math.max(y1, lm[i].y); });
+    return { lm: lm, size: (y1 - y0) * src.height, cx: (x0 + x1) / 2 * src.width };
+  }).sort(function(a, b){ return b.size - a.size; });
+  if (info.length) info = info.filter(function(f){ return f.size >= info[0].size * 0.4; });
+  var out = [];
+  info.forEach(function(f){ var M = headMask(src, f.lm); if (M){ M._cx = f.cx; out.push(M); } });
+  return out;
+}
+function headMask(src, lm){
+  var w = src.width, h = src.height;
   if (!lm) return null;
   var P = function(i){ return { x: lm[i].x * w, y: lm[i].y * h }; };
   var pts = FACE_OVAL.map(P);
@@ -895,13 +933,7 @@ function headMask(src){
   var hairOk = false;
   if (hairSeg){
     try {
-      var r = hairSeg.segment(src), masks = r.confidenceMasks, mk = masks[masks.length - 1];
-      var arr = mk.getAsFloat32Array(), mw = mk.width, mh = mk.height;
-      var T = document.createElement('canvas'); T.width = mw; T.height = mh;
-      var tx = T.getContext('2d'), id = tx.createImageData(mw, mh), d = id.data;
-      for (var i = 0; i < arr.length; i++){ var a = (arr[i] - 0.45) / 0.25; a = a < 0 ? 0 : (a > 1 ? 1 : a); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; d[i * 4 + 3] = a * 255; }
-      tx.putImageData(id, 0, 0);
-      if (r.close) r.close();
+      var T = cachedSeg('hair', hairSeg, src, 0.45, 0.70);
       // capelli solo sopra e ai lati di questa testa
       m.save(); toHead();
       m.beginPath(); m.ellipse(0, -fh * 0.22, fw * 0.8, fh * 0.95, 0, 0, Math.PI * 2); m.clip();
@@ -918,7 +950,7 @@ function headMask(src){
   // orecchie: zona ai lati del viso, solo dove c'è davvero la persona (niente sfondo)
   if (personSeg){
     try {
-      var PM = segMask(personSeg, src, 0.4, 0.7);
+      var PM = cachedSeg('person', personSeg, src, 0.4, 0.7);
       var E = document.createElement('canvas'); E.width = w; E.height = h;
       var ex = E.getContext('2d'); ex.fillStyle = '#fff';
       ex.setTransform(vx, vy, -ux, -uy, cx, cy);
@@ -927,9 +959,7 @@ function headMask(src){
       ex.globalCompositeOperation = 'destination-in'; ex.drawImage(PM, 0, 0, w, h);
       ex.globalCompositeOperation = 'source-over';
       // solo pixel color pelle (esclude sedie, cuffie scure, sfondo)
-      var S = document.createElement('canvas'); S.width = w; S.height = h;
-      var sxc = S.getContext('2d'); sxc.drawImage(src, 0, 0, w, h);
-      var sd2 = sxc.getImageData(0, 0, w, h).data, sr = 0, sg = 0, sb = 0, sn = 0;
+      var sd2 = cachedPixels(src), sr = 0, sg = 0, sb = 0, sn = 0;
       [50, 280, 101, 330, 187, 411].forEach(function(li){
         var p = P(li), px = Math.round(p.x), py = Math.round(p.y);
         for (var yy = py - 4; yy <= py + 4; yy++) for (var xx = px - 4; xx <= px + 4; xx++){
@@ -1004,30 +1034,34 @@ function cutFromMask(src, M){
   var o = out.getContext('2d');
   for (var a = 0; a < 32; a++){ var an = a / 32 * Math.PI * 2; o.drawImage(sil, Math.cos(an) * B * 0.95, Math.sin(an) * B * 0.95); o.drawImage(sil, Math.cos(an) * B * 0.5, Math.sin(an) * B * 0.5); }
   o.drawImage(sil, 0, 0); o.drawImage(face, 0, 0);
+  out._cx = (minX + maxX) / 2; out._cy = (minY + maxY) / 2;   // posizione nella foto
   return out;
 }
 window.SWFACE = { cut: function(img){   // diagnostica: ritaglio da un'immagine qualsiasi
   var c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
   c.getContext('2d').drawImage(img, 0, 0);
-  return loadFaceModel().then(function(){ var M = headMask(c); var o = M ? cutFromMask(c, M) : null; return { found: !!M, hair: !!hairSeg, url: o ? o.toDataURL('image/png') : null }; });
+  return loadFaceModel().then(function(){ var Ms = headMasks(c), M = Ms[0]; var o = M ? cutFromMask(c, M) : null; return { found: !!M, faces: Ms.length, hair: !!hairSeg, url: o ? o.toDataURL('image/png') : null, urls: Ms.map(function(m){ var q = cutFromMask(c, m); return q ? q.toDataURL('image/png') : null; }) }; });
 } };
 function enterFace(){
   renderScenes();
   if (faceCv && faceFor === shot){ if (sceneIdx < 0) previewFace(); renderEdit(); updNext(); return; }
   faceBusy(true, '✂️ Ritaglio il tuo viso…'); setNote('');
   var forShot = shot;
-  var done = function(M, fallback){
+  var done = function(Ms, fallback){
     faceBusy(false);
     if (editMode !== 'face' || shot !== forShot) return;
-    faceCv = cutFromMask(shot, M || ellipseMask(shot)) || cutFromMask(shot, ellipseMask(shot)); faceFor = shot;
+    faceCvs = (Ms || []).map(function(M){ return cutFromMask(shot, M); }).filter(Boolean);
+    if (!faceCvs.length){ var e = cutFromMask(shot, ellipseMask(shot)); faceCvs = e ? [e] : []; fallback = true; }
+    faceCv = faceCvs[0] || null; faceFor = shot;
     if (sceneIdx >= 0) placeFace(); else previewFace();
     renderEdit(); updSelBar(); updNext();
-    setNote(fallback ? 'Non ho trovato bene il viso: ho fatto un ritaglio centrale. Potrai spostarlo e ingrandirlo.' : '');
+    setNote(fallback ? 'Non ho trovato bene il viso: ho fatto un ritaglio centrale. Potrai spostarlo e ingrandirlo.'
+      : (faceCvs.length > 1 ? 'Ho trovato ' + faceCvs.length + ' visi: ognuno è uno sticker, puoi spostarli, ingrandirli o toglierli.' : ''));
   };
   var later = function(fn){ requestAnimationFrame(function(){ setTimeout(fn, 60); }); };
   later(function(){
     loadFaceModel().then(function(){
-      later(function(){ var M = headMask(shot); done(M, !M); });
+      later(function(){ var Ms = headMasks(shot); done(Ms, !Ms.length); });
     }).catch(function(){ done(null, true); });
   });
 }
