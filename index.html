@@ -73,6 +73,7 @@ button{font-family:inherit;cursor:pointer;border:0}
 #video.mirror{transform:scaleX(-1)}
 #overlay{pointer-events:none}
 #editcv{touch-action:none}
+#sc-edit{padding-left:8px;padding-right:8px}
 #count{position:absolute;top:0;left:0;right:0;bottom:20%;display:flex;align-items:center;justify-content:center;
   font-family:"Bebas Neue",Impact,sans-serif;font-size:150px;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.6);pointer-events:none}
 #flash{position:fixed;top:0;left:0;right:0;bottom:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
@@ -562,7 +563,23 @@ function fitStage(stageId, reserved, ratio){
   var w = Math.max(200, Math.min(avW, avH / ratio));
   el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(w * ratio) + 'px';
 }
-function layout(){ fitStage('stage-cam', 170, PH / PW); fitStage('stage-edit', 330); }
+function layout(){ fitStage('stage-cam', 170, PH / PW); fitEdit(); }
+// anteprima editor: più grande possibile; durante le scelte la fascia in basso è nascosta, si vede intera solo all'invio
+function fitEdit(){
+  var scr = $('sc-edit'), st = $('stage-edit'), cv = $('editcv');
+  if (!scr || !st) return;
+  var full = cur() === 'invio', ratio = full ? H / W : (PY + PH) / W;
+  var cs = getComputedStyle(scr), others = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  Array.prototype.forEach.call(scr.children, function(el){
+    if (el === st) return;
+    var r = el.getBoundingClientRect(); if (!r.height) return;
+    var ecs = getComputedStyle(el); others += r.height + (parseFloat(ecs.marginTop) || 0) + (parseFloat(ecs.marginBottom) || 0);
+  });
+  var avH = window.innerHeight - others - 4, avW = Math.min(window.innerWidth - 16, 560);
+  var w = Math.max(220, Math.min(avW, avH / ratio));
+  st.style.width = Math.round(w) + 'px'; st.style.height = Math.round(w * ratio) + 'px';
+  cv.style.height = Math.round(w * H / W) + 'px'; cv.style.bottom = 'auto';
+}
 window.addEventListener('resize', layout);
 
 /* ---------- CAMERA ---------- */
@@ -719,6 +736,7 @@ function goStep(n){
   $('b-prev').classList.toggle('hide', step === 0);
   $('b-next').classList.toggle('hide', c === 'invio');
   renderEdit(); updSelBar(); updNext();
+  fitEdit();
   $('sc-edit').scrollTop = 0;
 }
 function resetEdit(){
