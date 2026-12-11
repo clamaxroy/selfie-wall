@@ -672,7 +672,7 @@ function updSelBar(){
     return;
   }
   b.innerHTML = '';
-  [['➖', function(s){ s.s = Math.max(60, s.s * 0.85); }], ['➕', function(s){ s.s = Math.min(600, s.s * 1.18); }],
+  [['➖', function(s){ s.s = Math.max(60, s.s * 0.85); }], ['➕', function(s){ s.s = Math.min(s.t === 'f' ? 1400 : 600, s.s * 1.18); }],
    ['↻', function(s){ s.r = (s.r || 0) + 0.26; }], ['🗑', null], ['✔️', 'done']].forEach(function(a){
     var btn = document.createElement('button'); btn.textContent = a[0];
     btn.onclick = function(){
@@ -807,10 +807,13 @@ function renderScenes(){
     box.appendChild(b);
   });
 }
+var FACE_ZOOM = 2;
 function placeFace(){
   var sc = SW_SCENES[sceneIdx];
   stickers = stickers.filter(function(s){ return s.t !== 'f'; });
-  stickers.unshift({ t:'f', x: PX + sc.head.x, y: PY + sc.head.y, s: sc.head.h, r: 0 });
+  // effetto caricatura: testa 2x rispetto al personaggio, in alto nella foto
+  var fs = sc.head.h * FACE_ZOOM;
+  stickers.unshift({ t:'f', x: PX + sc.head.x, y: PY + Math.max(sc.head.y, fs / 2 + 12), s: fs, r: 0 });
   sel = -1;
 }
 function pickScene(i){
