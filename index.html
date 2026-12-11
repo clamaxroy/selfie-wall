@@ -201,6 +201,34 @@ html.home #home{display:block}
   #home .steps{grid-template-columns:repeat(3,1fr)}
   #home .feats{grid-template-columns:repeat(2,1fr)}
 }
+/* editor compatto: più spazio per foto e opzioni sui telefoni bassi */
+#sc-edit .ptitle{margin:6px 0 0;gap:8px}
+#sc-edit .ptitle b{font-size:24px}
+#sc-edit .ptitle span{font-size:11px;padding:2px 7px}
+#sc-edit .psub{font-size:11.5px;margin:0 0 2px}
+#sc-edit .chips{padding:3px 2px 5px;gap:6px}
+#sc-edit .chip{padding:5px 10px 5px 5px;font-size:12px;gap:6px}
+#sc-edit .tray{padding:5px 2px 2px;gap:6px}
+#sc-edit .st{height:40px;min-width:40px;font-size:23px;border-radius:10px}
+#sc-edit .st.tx{font-size:17px;padding:0 10px}
+#sc-edit .selbar{min-height:38px;margin:4px 0 0;gap:7px}
+#sc-edit .selbar button{width:38px;height:38px;font-size:17px;border-radius:10px}
+#sc-edit .selbar button.pm{color:#fff;font-size:26px;font-weight:800;line-height:1;font-family:Montserrat,system-ui,sans-serif}
+#sc-edit .selbar .hint{font-size:11.5px}
+#sc-edit .selbar .hint.strong{font-size:11.5px;padding:6px 10px}
+#sc-edit .bigmodes{gap:8px;margin-top:4px}
+#sc-edit .bigmodes button{padding:7px 6px;font-size:14px;border-radius:14px;gap:2px}
+#sc-edit .bigmodes button b{font-size:24px}
+#sc-edit .bigmodes button small{font-size:10px}
+#sc-edit .scenes{padding:5px 2px 2px;gap:6px}
+#sc-edit .scn{width:64px;height:56px;font-size:10px}
+#sc-edit .scn b{font-size:21px}
+#sc-edit .swipe{font-size:10px;margin-top:0}
+#sc-edit .swipe b{font-size:13px}
+#sc-edit .note{font-size:11px;margin-top:4px}
+#sc-edit .field input{padding:11px 14px;font-size:15px}
+#sc-edit .stepnav{padding:7px 0 0}
+#sc-edit .navbtn{min-width:100px;padding:10px 14px;font-size:14px;border-radius:12px}
 </style>
 </head>
 <body>
@@ -579,7 +607,8 @@ function fitEdit(){
     if (el.classList.contains('stepnav')) return;   // margin-top:auto = spazio libero, non va contato
     var ecs = getComputedStyle(el); others += (parseFloat(ecs.marginTop) || 0) + (parseFloat(ecs.marginBottom) || 0);
   });
-  var avH = window.innerHeight - others - 4, avW = Math.min(window.innerWidth - 16, 560);
+  // al passaggio 1 si tiene conto anche dello spazio dei passaggi con più comandi (adesivi, scena)
+  var avH = window.innerHeight - others - 4 - (cur() === 'cornice' ? 62 : 0), avW = Math.min(window.innerWidth - 16, 560);
   var w = Math.max(220, Math.min(avW, avH / ratio));
   // stessa grandezza in tutti i passaggi: quella del passaggio 1 (cornice)
   if (cur() === 'cornice' || !editW) editW = w; else w = Math.min(editW, avW);
@@ -676,9 +705,9 @@ function updSelBar(){
     return;
   }
   b.innerHTML = '';
-  [['➖', function(s){ s.s = Math.max(60, s.s * 0.85); }], ['➕', function(s){ s.s = Math.min(s.t === 'f' ? 1400 : 600, s.s * 1.18); }],
+  [['−', function(s){ s.s = Math.max(60, s.s * 0.85); }], ['+', function(s){ s.s = Math.min(s.t === 'f' ? 1400 : 600, s.s * 1.18); }],
    ['↻', function(s){ s.r = (s.r || 0) + 0.26; }], ['🗑', null], ['✔️', 'done']].forEach(function(a){
-    var btn = document.createElement('button'); btn.textContent = a[0];
+    var btn = document.createElement('button'); btn.textContent = a[0]; if (a[0] === '+' || a[0] === '−') btn.className = 'pm';
     btn.onclick = function(){
       if (a[1] === null){ stickers.splice(sel, 1); sel = -1; if (editMode === 'face' && !hasFace()) setNote('Hai tolto il viso: tocca una scena per rimetterlo.'); }
       else if (a[1] === 'done'){ sel = -1; }
@@ -814,7 +843,7 @@ function renderScenes(){
     box.appendChild(b);
   });
 }
-var FACE_ZOOM = 2;
+var FACE_ZOOM = 1.6;
 function placeFace(){
   var sc = SW_SCENES[sceneIdx];
   stickers = stickers.filter(function(s){ return s.t !== 'f'; });
